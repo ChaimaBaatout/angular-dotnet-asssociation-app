@@ -28,6 +28,9 @@ function startingLanguage(): Language {
  * Translates the app's text. The English text is the key, so text without a French translation still reads correctly.
  * Values go in {braces}: t('Delete {name}?', { name }).
  *
+ * A key can end with a context after a bar, as in 'Paid|purchase', when French needs different words for the same
+ * English text. English, and any language without that entry, shows the text before the bar.
+ *
  * The language only changes by reloading the page, so that dates, numbers and every screen switch together.
  */
 @Injectable({ providedIn: 'root' })
@@ -40,7 +43,7 @@ export class I18n {
   }
 
   t(text: string, values?: Record<string, string | number | null | undefined>): string {
-    const translated = (this.current() === 'fr' && FR[text]) || text;
+    const translated = (this.current() === 'fr' && FR[text]) || text.replace(/\|\w+$/, '');
     if (!values) return translated;
     return translated.replace(/\{(\w+)\}/g, (match, key: string) => (key in values ? String(values[key] ?? '') : match));
   }

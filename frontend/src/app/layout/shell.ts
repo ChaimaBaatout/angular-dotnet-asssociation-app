@@ -66,6 +66,13 @@ export class Shell {
         title: 'Business',
         items: allowed([
           { label: 'Orders', icon: 'receipt_long', link: '/orders', exact: false, permission: Permissions.ordersRead },
+          {
+            label: 'Purchases',
+            icon: 'shopping_cart',
+            link: '/purchases',
+            exact: false,
+            permission: Permissions.purchasesRead,
+          },
           { label: 'Articles', icon: 'inventory_2', link: '/articles', exact: false, permission: Permissions.articlesRead },
           { label: 'Suppliers', icon: 'local_shipping', link: '/suppliers', exact: false, permission: Permissions.suppliersRead },
           { label: 'Customers', icon: 'storefront', link: '/customers', exact: false, permission: Permissions.customersRead },

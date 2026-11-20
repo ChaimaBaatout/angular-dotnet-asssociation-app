@@ -1,15 +1,15 @@
 import { DecimalPipe } from '@angular/common';
-import { Component, inject, input, signal } from '@angular/core';
+import { Component, computed, inject, input, signal } from '@angular/core';
 import { AbstractControl, FormControl, FormGroup, ReactiveFormsModule, ValidationErrors } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatRadioModule } from '@angular/material/radio';
-import { OrdersApi } from '../../core/api';
+import { Observable } from 'rxjs';
 import { applyServerErrors } from '../../core/errors';
 import { TranslatePipe } from '../../core/i18n';
-import { CURRENCY, PAYMENT_STATUSES, PaymentStatus, SavePaymentRequest } from '../../core/models';
+import { CURRENCY, PaymentContext, paymentStatuses, PaymentStatus, SavePaymentRequest } from '../../core/models';
 
 export type PaymentGroup = FormGroup<{
   paymentStatus: FormControl<PaymentStatus>;
@@ -52,7 +52,7 @@ export function paymentRequest(group: PaymentGroup): SavePaymentRequest {
       [formControl]="group().controls.paymentStatus"
       [attr.aria-label]="'Payment status' | t"
     >
-      @for (status of statuses; track status.value) {
+      @for (status of statuses(); track status.value) {
         <mat-radio-button [value]="status.value">{{ status.label | t }}</mat-radio-button>
       }
     </mat-radio-group>
@@ -108,20 +108,22 @@ export function paymentRequest(group: PaymentGroup): SavePaymentRequest {
 export class PaymentFields {
   readonly group = input.required<PaymentGroup>();
   readonly total = input.required<number>();
+  readonly context = input<PaymentContext>('order');
 
-  protected readonly statuses = PAYMENT_STATUSES;
+  protected readonly statuses = computed(() => paymentStatuses(this.context()));
   protected readonly currency = CURRENCY;
 }
 
 export interface PaymentDialogData {
-  orderId: number;
   number: string;
   total: number;
   paymentStatus: PaymentStatus;
   amountPaid: number;
+  context?: PaymentContext;
+  save: (request: SavePaymentRequest) => Observable<unknown>;
 }
 
-/** Records a payment from the orders list. Closes with true once saved. */
+/** Records a payment for an order or a purchase from its list. Closes with true once saved. */
 @Component({
   selector: 'app-payment-dialog',
   imports: [ReactiveFormsModule, MatDialogModule, MatButtonModule, PaymentFields, TranslatePipe],
@@ -132,7 +134,7 @@ export interface PaymentDialogData {
         @if (error(); as message) {
           <p class="form-error" role="alert">{{ message | t }}</p>
         }
-        <app-payment-fields [group]="form" [total]="data.total" />
+        <app-payment-fields [group]="form" [total]="data.total" [context]="data.context ?? 'order'" />
       </mat-dialog-content>
       <mat-dialog-actions align="end">
         <button matButton type="button" mat-dialog-close>{{ 'Cancel' | t }}</button>
@@ -142,7 +144,6 @@ export interface PaymentDialogData {
   `,
 })
 export class PaymentDialog {
-  private readonly api = inject(OrdersApi);
   private readonly dialogRef = inject<MatDialogRef<PaymentDialog, boolean>>(MatDialogRef);
 
   protected readonly data = inject<PaymentDialogData>(MAT_DIALOG_DATA);
@@ -157,7 +158,7 @@ export class PaymentDialog {
     }
     this.busy.set(true);
     this.error.set(null);
-    this.api.updatePayment(this.data.orderId, paymentRequest(this.form)).subscribe({
+    this.data.save(paymentRequest(this.form)).subscribe({
       next: () => this.dialogRef.close(true),
       error: (error) => {
         this.busy.set(false);

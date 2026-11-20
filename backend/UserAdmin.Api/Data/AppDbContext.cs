@@ -17,6 +17,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Article> Articles => Set<Article>();
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<OrderLine> OrderLines => Set<OrderLine>();
+    public DbSet<Purchase> Purchases => Set<Purchase>();
+    public DbSet<PurchaseLine> PurchaseLines => Set<PurchaseLine>();
 
     protected override void OnModelCreating(ModelBuilder model)
     {
@@ -107,6 +109,33 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(l => l.Name).HasMaxLength(200);
             e.Property(l => l.UnitPrice).HasPrecision(18, 3);
             e.HasOne<Order>().WithMany(o => o.Lines).HasForeignKey(l => l.OrderId)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Article>().WithMany().HasForeignKey(l => l.ArticleId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        model.Entity<Purchase>(e =>
+        {
+            e.Property(p => p.SupplierReference).HasMaxLength(50);
+            e.Property(p => p.Notes).HasMaxLength(1000);
+            e.Property(p => p.VatRate).HasPrecision(5, 4);
+            e.Property(p => p.Subtotal).HasPrecision(18, 3);
+            e.Property(p => p.VatAmount).HasPrecision(18, 3);
+            e.Property(p => p.Total).HasPrecision(18, 3);
+            e.Property(p => p.AmountPaid).HasPrecision(18, 3);
+            e.Property(p => p.PaymentStatus).HasConversion<string>().HasMaxLength(20);
+            e.HasIndex(p => p.PurchaseDate);
+            e.HasIndex(p => p.PaymentStatus);
+            e.HasOne(p => p.Supplier).WithMany().HasForeignKey(p => p.SupplierId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        model.Entity<PurchaseLine>(e =>
+        {
+            e.Property(l => l.Reference).HasMaxLength(50);
+            e.Property(l => l.Name).HasMaxLength(200);
+            e.Property(l => l.UnitPrice).HasPrecision(18, 3);
+            e.HasOne(l => l.Purchase).WithMany(p => p.Lines).HasForeignKey(l => l.PurchaseId)
                 .OnDelete(DeleteBehavior.Cascade);
             e.HasOne<Article>().WithMany().HasForeignKey(l => l.ArticleId)
                 .OnDelete(DeleteBehavior.Restrict);

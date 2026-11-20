@@ -47,11 +47,12 @@ public class ArticlesController(AppDbContext db) : ControllerBase
         await db.Articles.AsNoTracking().Where(a => a.Category != null)
             .Select(a => a.Category!).Distinct().OrderBy(c => c).ToListAsync();
 
-    /// <summary>Active articles matching a search, for adding to an order without needing the articles permission.</summary>
+    /// <summary>Active articles matching a search, for adding to an order or a purchase without needing the articles permission.</summary>
     [HttpGet("options")]
-    [Authorize(Permissions.OrdersWrite)]
+    [Authorize(Permissions.Any.PickArticles)]
     public async Task<IReadOnlyList<ArticleOptionDto>> Options(string? search)
     {
+        var showCost = User.GetPermissions().Contains(Permissions.PurchasesWrite);
         var query = db.Articles.AsNoTracking().Where(a => a.IsActive);
         if (!string.IsNullOrWhiteSpace(search))
         {
@@ -60,7 +61,8 @@ public class ArticlesController(AppDbContext db) : ControllerBase
                 || a.Brand!.Contains(term) || a.Compatibility!.Contains(term));
         }
         return await query.OrderBy(a => a.Name).ThenBy(a => a.Reference).Take(20)
-            .Select(a => new ArticleOptionDto(a.Id, a.Reference, a.Name, a.Brand, a.SalePrice, a.Quantity))
+            .Select(a => new ArticleOptionDto(
+                a.Id, a.Reference, a.Name, a.Brand, a.SalePrice, showCost ? a.PurchasePrice : null, a.Quantity))
             .ToListAsync();
     }
 
@@ -132,6 +134,19 @@ public class ArticlesController(AppDbContext db) : ControllerBase
                 Detail = orders == 1
                     ? T("This article is on 1 order. Deactivate it instead.")
                     : T("This article is on {0} orders. Deactivate it instead.", orders),
+            });
+        }
+
+        var purchases = await db.PurchaseLines.Where(l => l.ArticleId == id).Select(l => l.PurchaseId).Distinct().CountAsync();
+        if (purchases > 0)
+        {
+            return Conflict(new ProblemDetails
+            {
+                Status = StatusCodes.Status409Conflict,
+                Title = "Conflict",
+                Detail = purchases == 1
+                    ? T("This article is on 1 purchase. Deactivate it instead.")
+                    : T("This article is on {0} purchases. Deactivate it instead.", purchases),
             });
         }
 

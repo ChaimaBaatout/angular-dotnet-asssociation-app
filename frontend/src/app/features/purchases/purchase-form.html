@@ -1,0 +1,170 @@
+<a matButton class="back-link" routerLink="/purchases">
+  <mat-icon>arrow_back</mat-icon>
+  {{ 'Purchases' | t }}
+</a>
+
+<header class="page-header">
+  <h1>{{ title() }}</h1>
+</header>
+
+@if (error(); as message) {
+  <p class="form-error" role="alert">{{ message | t }}</p>
+}
+
+@if (!loadFailed()) {
+  <form [formGroup]="form" (ngSubmit)="save()" novalidate>
+    <section class="panel">
+      <h2>{{ 'Purchase' | t }}</h2>
+      <div class="form-grid">
+        <mat-form-field>
+          <mat-label>{{ 'Date' | t }}</mat-label>
+          <input matInput type="date" formControlName="purchaseDate" />
+          <mat-error>{{ form.controls.purchaseDate.getError('server') ?? ('Enter the purchase date.' | t) }}</mat-error>
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>{{ 'Supplier' | t }}</mat-label>
+          <mat-select formControlName="supplierId">
+            @for (supplier of suppliers(); track supplier.id) {
+              <mat-option [value]="supplier.id">{{ supplier.name }}</mat-option>
+            }
+          </mat-select>
+          @if (suppliers().length === 0) {
+            <mat-hint>{{ 'Add a supplier first, on the Suppliers page.' | t }}</mat-hint>
+          }
+          <mat-error>{{ form.controls.supplierId.getError('server') ?? ('Choose a supplier.' | t) }}</mat-error>
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>{{ 'Supplier invoice number (optional)' | t }}</mat-label>
+          <input matInput formControlName="supplierReference" autocomplete="off" />
+          <mat-hint>{{ 'Or delivery note number' | t }}</mat-hint>
+          <mat-error>
+            {{ form.controls.supplierReference.getError('server') ?? ('Use {max} characters or fewer.' | t: { max: 50 }) }}
+          </mat-error>
+        </mat-form-field>
+      </div>
+      <mat-form-field class="full-width">
+        <mat-label>{{ 'Notes (optional)' | t }}</mat-label>
+        <textarea matInput formControlName="notes" rows="2"></textarea>
+        <mat-error>
+          {{ form.controls.notes.getError('server') ?? ('Use {max} characters or fewer.' | t: { max: 1000 }) }}
+        </mat-error>
+      </mat-form-field>
+    </section>
+
+    <section class="panel">
+      <h2>{{ 'Articles received' | t }}</h2>
+      @if (canWrite()) {
+        <mat-form-field class="full-width">
+          <mat-label>{{ 'Add an article' | t }}</mat-label>
+          <mat-icon matPrefix>search</mat-icon>
+          <input
+            matInput
+            type="search"
+            [placeholder]="'Reference, name, brand or vehicle' | t"
+            [formControl]="articleSearch"
+            [matAutocomplete]="articleList"
+          />
+          <mat-autocomplete #articleList="matAutocomplete" [displayWith]="displayArticle" (optionSelected)="addArticle($event)">
+            @for (article of articleOptions(); track article.id) {
+              <mat-option [value]="article">
+                <span class="option">
+                  <span>
+                    <strong>{{ article.reference }}</strong> · {{ article.name }}{{ article.brand ? ' · ' + article.brand : '' }}
+                  </span>
+                  <span class="muted">
+                    {{ 'Cost {amount}' | t: { amount: (article.purchasePrice ?? 0 | number: '1.3-3') + ' ' + currency } }} ·
+                    {{ (article.quantity === 0 ? 'Out of stock' : '{count} in stock') | t: { count: article.quantity } }}
+                  </span>
+                </span>
+              </mat-option>
+            } @empty {
+              <mat-option disabled>{{ 'No active articles match.' | t }}</mat-option>
+            }
+          </mat-autocomplete>
+          <mat-hint>{{ 'Quantities are added to stock when you save.' | t }}</mat-hint>
+        </mat-form-field>
+      }
+
+      @if (lines.length) {
+        <div class="lines" formArrayName="lines" role="list" [attr.aria-label]="'Purchase lines' | t">
+          <div class="line line-header" aria-hidden="true">
+            <span>{{ 'Article' | t }}</span>
+            <span>{{ 'Quantity' | t }}</span>
+            <span>{{ 'Unit cost excl. VAT' | t }}</span>
+            <span class="number">{{ 'Line total' | t }}</span>
+            <span></span>
+          </div>
+          @for (line of lines.controls; track line; let i = $index) {
+            <div class="line" role="listitem" [formGroupName]="i">
+              <div class="cell-stack article">
+                <strong class="wrap">{{ line.controls.reference.value }}</strong>
+                <span class="muted wrap">{{ line.controls.name.value }}</span>
+              </div>
+              <mat-form-field subscriptSizing="dynamic">
+                <mat-label>{{ 'Quantity' | t }}</mat-label>
+                <input matInput type="number" min="1" step="1" formControlName="quantity" />
+                <mat-error>{{ 'Whole number of 1 or more' | t }}</mat-error>
+              </mat-form-field>
+              <mat-form-field subscriptSizing="dynamic">
+                <mat-label>{{ 'Unit cost' | t }}</mat-label>
+                <input matInput type="number" min="0" step="0.001" formControlName="unitPrice" />
+                <span matTextSuffix>{{ currency }}</span>
+                <mat-error>{{ '0 or more, up to 3 decimals' | t }}</mat-error>
+              </mat-form-field>
+              <span class="number line-total">{{ lineTotal(line) | number: '1.3-3' }} {{ currency }}</span>
+              @if (canWrite()) {
+                <button
+                  matIconButton
+                  type="button"
+                  [attr.aria-label]="'Remove {name}' | t: { name: line.controls.reference.value }"
+                  (click)="removeLine(i)"
+                >
+                  <mat-icon>close</mat-icon>
+                </button>
+              } @else {
+                <span></span>
+              }
+            </div>
+          }
+        </div>
+      } @else {
+        <p class="empty-state" [class.mismatch]="lines.touched">
+          {{ (canWrite() ? 'Search for an article above to add it to the purchase.' : 'This purchase has no articles.') | t }}
+        </p>
+      }
+      @if (lines.getError('server'); as message) {
+        <p class="mismatch" role="alert">{{ message }}</p>
+      }
+
+      <dl class="totals">
+        <dt>{{ 'Subtotal excl. VAT' | t }}</dt>
+        <dd>{{ totals().subtotal | number: '1.3-3' }} {{ currency }}</dd>
+        <dt>{{ 'VAT {rate}%' | t: { rate: (totals().rate * 100 | number: '1.0-2') } }}</dt>
+        <dd>{{ totals().vatAmount | number: '1.3-3' }} {{ currency }}</dd>
+        <dt class="grand">{{ 'Total incl. VAT' | t }}</dt>
+        <dd class="grand">{{ totals().total | number: '1.3-3' }} {{ currency }}</dd>
+      </dl>
+    </section>
+
+    <section class="panel">
+      <h2>{{ 'Payment to the supplier' | t }}</h2>
+      <app-payment-fields [group]="payment" [total]="totals().total" context="purchase" />
+
+      @if (purchase(); as current) {
+        <p class="muted">
+          {{
+            'Created {created} · Last changed {changed}'
+              | t: { created: (current.createdAt | date: 'medium'), changed: (current.updatedAt | date: 'medium') }
+          }}
+        </p>
+      }
+
+      @if (canWrite()) {
+        <div class="form-actions">
+          <button matButton="filled" type="submit" [disabled]="busy()">{{ (id() ? 'Save' : 'Create purchase') | t }}</button>
+          <a matButton routerLink="/purchases">{{ 'Cancel' | t }}</a>
+        </div>
+      }
+    </section>
+  </form>
+}

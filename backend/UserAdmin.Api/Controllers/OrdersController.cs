@@ -14,7 +14,7 @@ namespace UserAdmin.Api.Controllers;
 public class OrdersController(AppDbContext db) : ControllerBase
 {
     /// <summary>Applied to new orders. Saved orders keep the rate they were created with.</summary>
-    public const decimal VatRate = 0.19m;
+    public const decimal VatRate = Payments.VatRate;
 
     [HttpGet]
     [Authorize(Permissions.OrdersRead)]
@@ -196,25 +196,11 @@ public class OrdersController(AppDbContext db) : ControllerBase
         }
     }
 
-    /// <summary>Paid means the whole total and Not paid means nothing, so the amount is only read for a partial payment.</summary>
     private ActionResult? ApplyPayment(Order order, PaymentStatus status, decimal amountPaid)
     {
-        var amount = status switch
-        {
-            PaymentStatus.Paid => order.Total,
-            PaymentStatus.PartiallyPaid => Math.Round(amountPaid, 3, MidpointRounding.AwayFromZero),
-            _ => 0m,
-        };
-        if (status == PaymentStatus.PartiallyPaid && (amount <= 0 || amount >= order.Total))
-        {
-            ModelState.AddModelError(nameof(SavePaymentRequest.AmountPaid),
-                T("A partial payment must be more than 0 and less than the total of {0:0.000}.", order.Total));
-            return ValidationProblem(ModelState);
-        }
-
-        order.PaymentStatus = status;
-        order.AmountPaid = amount;
-        return null;
+        if (Payments.Apply(order, status, amountPaid) is not { } error) return null;
+        ModelState.AddModelError(nameof(SavePaymentRequest.AmountPaid), error);
+        return ValidationProblem(ModelState);
     }
 
     private async Task<OrderDto?> LoadDtoAsync(int id) =>

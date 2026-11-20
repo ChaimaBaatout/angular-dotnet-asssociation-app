@@ -118,6 +118,13 @@ builder.Services.AddAuthorization(options =>
             .RequireClaim(AppClaims.Permission, permission)
             .RequireAssertion(context => !context.User.HasClaim(c => c.Type == AppClaims.MustChangePassword)));
     }
+
+    foreach (var (name, anyOf) in Permissions.Any.Policies)
+    {
+        options.AddPolicy(name, policy => policy.RequireAssertion(context =>
+            !context.User.HasClaim(c => c.Type == AppClaims.MustChangePassword)
+            && anyOf.Any(permission => context.User.HasClaim(AppClaims.Permission, permission))));
+    }
 });
 
 var loginPermitPerMinute = builder.Configuration.GetValue("RateLimiting:LoginPermitPerMinute", 10);

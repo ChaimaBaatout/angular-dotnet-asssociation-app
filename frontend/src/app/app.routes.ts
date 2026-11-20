@@ -113,6 +113,24 @@ export const routes: Routes = [
         loadComponent: () => import('./features/orders/order-form').then((m) => m.OrderForm),
       },
       {
+        path: 'purchases',
+        canActivate: [permissionGuard(Permissions.purchasesRead)],
+        title: 'Purchases',
+        loadComponent: () => import('./features/purchases/purchase-list').then((m) => m.PurchaseList),
+      },
+      {
+        path: 'purchases/new',
+        canActivate: [permissionGuard(Permissions.purchasesWrite)],
+        title: 'New purchase',
+        loadComponent: () => import('./features/purchases/purchase-form').then((m) => m.PurchaseForm),
+      },
+      {
+        path: 'purchases/:id',
+        canActivate: [permissionGuard(Permissions.purchasesRead)],
+        title: 'Purchase details',
+        loadComponent: () => import('./features/purchases/purchase-form').then((m) => m.PurchaseForm),
+      },
+      {
         path: 'articles',
         canActivate: [permissionGuard(Permissions.articlesRead)],
         title: 'Articles',

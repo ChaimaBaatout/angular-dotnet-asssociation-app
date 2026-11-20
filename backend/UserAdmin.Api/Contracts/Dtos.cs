@@ -162,8 +162,12 @@ public record SaveArticleRequest(
 /// <summary>Stock figures for active articles. Stock value is at purchase price.</summary>
 public record ArticleStatsDto(int Total, int LowStock, int OutOfStock, decimal StockValue);
 
-/// <summary>An active article to add to an order, with its stock on hand.</summary>
-public record ArticleOptionDto(int Id, string Reference, string Name, string? Brand, decimal SalePrice, int Quantity);
+/// <summary>
+/// An active article to add to an order or a purchase, with its stock on hand. The purchase price is only filled in
+/// for people who may record purchases.
+/// </summary>
+public record ArticleOptionDto(
+    int Id, string Reference, string Name, string? Brand, decimal SalePrice, decimal? PurchasePrice, int Quantity);
 
 /// <summary>The seller's details printed on orders, from the Company configuration section.</summary>
 public record CompanyDto(string Name, string? Address, string? Phone, string? Email, string? TaxNumber);
@@ -220,3 +224,48 @@ public record SavePaymentRequest(
 
 /// <summary>Orders not fully paid, and what is still owed on them.</summary>
 public record OrderStatsDto(int Outstanding, decimal AmountDue);
+
+public record PurchaseSupplierDto(int Id, string Name, string? City, string? Phone, string? TaxNumber);
+
+public record PurchaseSummaryDto(
+    int Id,
+    DateOnly PurchaseDate,
+    int SupplierId,
+    string SupplierName,
+    string? SupplierReference,
+    int LineCount,
+    decimal Total,
+    PaymentStatus PaymentStatus,
+    decimal AmountPaid,
+    decimal AmountDue,
+    DateTimeOffset CreatedAt);
+
+public record PurchaseDto(
+    int Id,
+    DateOnly PurchaseDate,
+    PurchaseSupplierDto Supplier,
+    string? SupplierReference,
+    string? Notes,
+    IReadOnlyList<OrderLineDto> Lines,
+    decimal VatRate,
+    decimal Subtotal,
+    decimal VatAmount,
+    decimal Total,
+    PaymentStatus PaymentStatus,
+    decimal AmountPaid,
+    decimal AmountDue,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset UpdatedAt);
+
+/// <summary>Line prices are costs before tax. AmountPaid is only read for a partial payment.</summary>
+public record SavePurchaseRequest(
+    DateOnly PurchaseDate,
+    [Range(1, int.MaxValue, ErrorMessage = "Choose a supplier.")] int SupplierId,
+    [StringLength(50)] string? SupplierReference,
+    [StringLength(1000)] string? Notes,
+    [Required, MinLength(1, ErrorMessage = "Add at least one article.")] IReadOnlyList<OrderLineRequest> Lines,
+    PaymentStatus PaymentStatus,
+    [Range(typeof(decimal), "0", "1000000000000")] decimal AmountPaid);
+
+/// <summary>Purchases not fully paid, and what is still owed to suppliers.</summary>
+public record PurchaseStatsDto(int Outstanding, decimal AmountDue);

@@ -30,6 +30,14 @@ describe('I18n', () => {
     expect(i18nIn('fr').t('A message from the API.')).toBe('A message from the API.');
   });
 
+  it('uses the context after a bar in French, and drops it otherwise', () => {
+    expect(i18nIn('fr').t('Paid|purchase')).toBe('Payé');
+    expect(TestBed.inject(I18n).t('Paid')).toBe('Payée');
+    expect(TestBed.inject(I18n).t('Unknown|purchase')).toBe('Unknown');
+    TestBed.resetTestingModule();
+    expect(i18nIn('en').t('Paid|purchase')).toBe('Paid');
+  });
+
   it('remembers a new language and reports whether it changed', () => {
     const i18n = i18nIn('en');
 

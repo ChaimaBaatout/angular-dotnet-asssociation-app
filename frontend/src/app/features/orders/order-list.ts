@@ -177,11 +177,11 @@ export class OrderList implements OnInit {
 
   protected editPayment(order: OrderSummary): void {
     const data: PaymentDialogData = {
-      orderId: order.id,
       number: orderNumber(order.id),
       total: order.total,
       paymentStatus: order.paymentStatus,
       amountPaid: order.amountPaid,
+      save: (request) => this.api.updatePayment(order.id, request),
     };
     this.dialog
       .open<PaymentDialog, PaymentDialogData, boolean>(PaymentDialog, { data, width: '440px' })

@@ -19,6 +19,24 @@ public static class Permissions
     public const string CustomersWrite = "customers.write";
     public const string OrdersRead = "orders.read";
     public const string OrdersWrite = "orders.write";
+    public const string PurchasesRead = "purchases.read";
+    public const string PurchasesWrite = "purchases.write";
+
+    /// <summary>Policies held through any one of several permissions, for lookups that more than one page needs.</summary>
+    public static class Any
+    {
+        /// <summary>Picking articles for an order or a purchase.</summary>
+        public const string PickArticles = "any:pick-articles";
+
+        /// <summary>Choosing a supplier for an article, or filtering or recording purchases.</summary>
+        public const string PickSuppliers = "any:pick-suppliers";
+
+        public static readonly IReadOnlyDictionary<string, string[]> Policies = new Dictionary<string, string[]>
+        {
+            [PickArticles] = [OrdersWrite, PurchasesWrite],
+            [PickSuppliers] = [ArticlesRead, PurchasesRead],
+        };
+    }
 
     public static readonly IReadOnlyList<PermissionInfo> Catalog =
     [
@@ -34,6 +52,8 @@ public static class Permissions
         new(CustomersWrite, "Customers", "Create, edit and delete customers"),
         new(OrdersRead, "Orders", "View and print orders"),
         new(OrdersWrite, "Orders", "Create, edit and delete orders and record payments"),
+        new(PurchasesRead, "Purchases", "View purchases"),
+        new(PurchasesWrite, "Purchases", "Create, edit and delete purchases and record payments"),
     ];
 
     public static readonly IReadOnlySet<string> All = Catalog.Select(p => p.Code).ToHashSet();

@@ -78,6 +78,7 @@ public static class Texts
         ["Suppliers"] = "Fournisseurs",
         ["Customers"] = "Clients",
         ["Orders"] = "Commandes",
+        ["Purchases"] = "Achats",
         ["View users"] = "Voir les utilisateurs",
         ["Create, edit and delete users"] = "Créer, modifier et supprimer des utilisateurs",
         ["View profiles"] = "Voir les profils",
@@ -91,6 +92,9 @@ public static class Texts
         ["View and print orders"] = "Voir et imprimer les commandes",
         ["Create, edit and delete orders and record payments"] =
             "Créer, modifier et supprimer des commandes, et enregistrer les paiements",
+        ["View purchases"] = "Voir les achats",
+        ["Create, edit and delete purchases and record payments"] =
+            "Créer, modifier et supprimer des achats, et enregistrer les paiements",
 
         // Articles, suppliers and customers
         ["An article with this reference already exists."] = "Un article avec cette référence existe déjà.",
@@ -99,6 +103,14 @@ public static class Texts
             "Cet article figure sur 1 commande. Désactivez-le plutôt.",
         ["This article is on {0} orders. Deactivate it instead."] =
             "Cet article figure sur {0} commandes. Désactivez-le plutôt.",
+        ["This article is on 1 purchase. Deactivate it instead."] =
+            "Cet article figure sur 1 achat. Désactivez-le plutôt.",
+        ["This article is on {0} purchases. Deactivate it instead."] =
+            "Cet article figure sur {0} achats. Désactivez-le plutôt.",
+        ["1 purchase was made from this supplier. Deactivate the supplier instead."] =
+            "1 achat a été fait auprès de ce fournisseur. Désactivez plutôt le fournisseur.",
+        ["{0} purchases were made from this supplier. Deactivate the supplier instead."] =
+            "{0} achats ont été faits auprès de ce fournisseur. Désactivez plutôt le fournisseur.",
         ["A supplier with this name already exists."] = "Un fournisseur portant ce nom existe déjà.",
         ["1 article uses this supplier. Change its supplier, or deactivate this supplier instead."] =
             "1 article utilise ce fournisseur. Changez son fournisseur, ou désactivez plutôt ce fournisseur.",
@@ -122,6 +134,13 @@ public static class Texts
         ["A partial payment must be more than 0 and less than the total of {0:0.000}."] =
             "Un paiement partiel doit être supérieur à 0 et inférieur au total de {0:0.000}.",
         ["Your company"] = "Votre société",
+
+        // Purchases
+        ["Enter the purchase date."] = "Saisissez la date de l'achat.",
+        ["Choose a supplier."] = "Choisissez un fournisseur.",
+        ["An article on this purchase no longer exists."] = "Un article de cet achat n'existe plus.",
+        ["Only {0} of {1} are left in stock, so {2} cannot be taken back out. Some have probably been sold."] =
+            "Il ne reste que {0} {1} en stock\u00a0: impossible d'en retirer {2}. Une partie a sans doute été vendue.",
     };
 }
 

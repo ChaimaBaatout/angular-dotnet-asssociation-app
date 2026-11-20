@@ -158,8 +158,16 @@ public enum PaymentStatus
     Paid,
 }
 
+/// <summary>A document with a total and what has been paid of it: a sale to a customer or a purchase from a supplier.</summary>
+public interface IPayable
+{
+    decimal Total { get; }
+    PaymentStatus PaymentStatus { get; set; }
+    decimal AmountPaid { get; set; }
+}
+
 /// <summary>A sale. Its lines take their quantities out of stock until the order is changed or deleted.</summary>
-public class Order
+public class Order : IPayable
 {
     public int Id { get; set; }
     public DateOnly OrderDate { get; set; }
@@ -201,5 +209,55 @@ public class OrderLine
     public int Quantity { get; set; }
 
     /// <summary>Price before tax.</summary>
+    public decimal UnitPrice { get; set; }
+}
+
+/// <summary>Goods bought from a supplier. Its lines add their quantities to stock until the purchase is changed or deleted.</summary>
+public class Purchase : IPayable
+{
+    public int Id { get; set; }
+    public DateOnly PurchaseDate { get; set; }
+    public int SupplierId { get; set; }
+    public Supplier Supplier { get; set; } = null!;
+
+    /// <summary>The number on the supplier's invoice or delivery note, to find the purchase from their paperwork.</summary>
+    public string? SupplierReference { get; set; }
+
+    public string? Notes { get; set; }
+
+    /// <summary>The VAT rate when the purchase was created, so a later change of rate leaves it as it was.</summary>
+    public decimal VatRate { get; set; }
+
+    /// <summary>Total before tax.</summary>
+    public decimal Subtotal { get; set; }
+
+    public decimal VatAmount { get; set; }
+
+    /// <summary>Total including tax.</summary>
+    public decimal Total { get; set; }
+
+    /// <summary>What has been paid to the supplier.</summary>
+    public PaymentStatus PaymentStatus { get; set; }
+
+    public decimal AmountPaid { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public List<PurchaseLine> Lines { get; set; } = [];
+}
+
+public class PurchaseLine
+{
+    public int Id { get; set; }
+    public int PurchaseId { get; set; }
+    public Purchase Purchase { get; set; } = null!;
+    public int ArticleId { get; set; }
+
+    /// <summary>The article's reference and name when the purchase was saved.</summary>
+    public required string Reference { get; set; }
+
+    public required string Name { get; set; }
+    public int Quantity { get; set; }
+
+    /// <summary>Cost before tax. The latest purchase of an article sets the article's purchase price.</summary>
     public decimal UnitPrice { get; set; }
 }

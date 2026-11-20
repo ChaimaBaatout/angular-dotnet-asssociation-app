@@ -197,6 +197,7 @@ export class OrderForm implements OnInit {
       );
     }
     this.articleSearch.setValue('');
+    if (this.error() === 'Add at least one article.') this.error.set(null);
   }
 
   protected removeLine(index: number): void {

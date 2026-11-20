@@ -16,6 +16,10 @@ import {
   PagedResult,
   PermissionInfo,
   Profile,
+  Purchase,
+  PurchaseQuery,
+  PurchaseStats,
+  PurchaseSummary,
   ProfileOption,
   QrCodeResponse,
   QrCodeStatus,
@@ -24,6 +28,7 @@ import {
   SaveOrderRequest,
   SavePaymentRequest,
   SaveProfileRequest,
+  SavePurchaseRequest,
   SaveUserRequest,
   User,
   UserQuery,
@@ -130,7 +135,7 @@ export class ArticlesApi {
     return this.http.get<string[]>('/api/articles/categories');
   }
 
-  /** Active articles to add to an order. Needs the orders edit permission rather than the articles one. */
+  /** Active articles to add to an order or a purchase. Needs either edit permission rather than the articles one. */
   options(search: string) {
     return this.http.get<ArticleOption[]>('/api/articles/options', { params: { search } });
   }
@@ -232,5 +237,42 @@ export class OrdersApi {
   /** The seller's details printed on orders. */
   company() {
     return this.http.get<Company>('/api/company');
+  }
+}
+
+@Injectable({ providedIn: 'root' })
+export class PurchasesApi {
+  private readonly http = inject(HttpClient);
+
+  list(query: PurchaseQuery) {
+    let params = new HttpParams().set('page', query.page).set('pageSize', query.pageSize);
+    if (query.search) params = params.set('search', query.search);
+    if (query.paymentStatus) params = params.set('paymentStatus', query.paymentStatus);
+    if (query.supplierId != null) params = params.set('supplierId', query.supplierId);
+    return this.http.get<PagedResult<PurchaseSummary>>('/api/purchases', { params });
+  }
+
+  stats() {
+    return this.http.get<PurchaseStats>('/api/purchases/stats');
+  }
+
+  get(id: number) {
+    return this.http.get<Purchase>(`/api/purchases/${id}`);
+  }
+
+  create(request: SavePurchaseRequest) {
+    return this.http.post<Purchase>('/api/purchases', request);
+  }
+
+  update(id: number, request: SavePurchaseRequest) {
+    return this.http.put<Purchase>(`/api/purchases/${id}`, request);
+  }
+
+  updatePayment(id: number, request: SavePaymentRequest) {
+    return this.http.put<Purchase>(`/api/purchases/${id}/payment`, request);
+  }
+
+  delete(id: number) {
+    return this.http.delete<void>(`/api/purchases/${id}`);
   }
 }

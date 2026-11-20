@@ -1,0 +1,170 @@
+<header class="page-header">
+  <h1>{{ 'Purchases' | t }}</h1>
+  @if (canWrite()) {
+    <a matButton="filled" routerLink="new">
+      <mat-icon>add</mat-icon>
+      {{ 'New purchase' | t }}
+    </a>
+  }
+</header>
+
+@if (stats(); as s) {
+  <p class="summary muted">
+    @if (s.outstanding) {
+      {{
+        (s.outstanding === 1 ? '1 purchase is not fully paid' : '{count} purchases are not fully paid')
+          | t: { count: (s.outstanding | number) }
+      }}
+      ·
+      <strong>{{ '{amount} owed to suppliers' | t: { amount: (s.amountDue | number: '1.3-3') + ' ' + currency } }}</strong>
+    } @else {
+      {{ 'Every purchase is paid.' | t }}
+    }
+  </p>
+}
+
+<form class="filters" [formGroup]="filters">
+  <mat-form-field class="search" subscriptSizing="dynamic">
+    <mat-label>{{ 'Number, supplier or invoice' | t }}</mat-label>
+    <mat-icon matPrefix>search</mat-icon>
+    <input matInput formControlName="search" type="search" />
+  </mat-form-field>
+  <mat-form-field subscriptSizing="dynamic">
+    <mat-label>{{ 'Payment' | t }}</mat-label>
+    <mat-select formControlName="paymentStatus">
+      <mat-option [value]="null">{{ 'All' | t }}</mat-option>
+      @for (status of statuses; track status.value) {
+        <mat-option [value]="status.value">{{ status.label | t }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+  <mat-form-field subscriptSizing="dynamic">
+    <mat-label>{{ 'Supplier' | t }}</mat-label>
+    <mat-select formControlName="supplierId">
+      <mat-option [value]="null">{{ 'All suppliers' | t }}</mat-option>
+      @for (supplier of suppliers(); track supplier.id) {
+        <mat-option [value]="supplier.id">{{ supplier.name }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+</form>
+
+@if (error(); as message) {
+  <p class="form-error" role="alert">{{ message | t }}</p>
+}
+
+<div class="table-panel">
+  @if (loading()) {
+    <mat-progress-bar mode="indeterminate" />
+  }
+
+  <table mat-table class="responsive-table" [dataSource]="purchases()">
+    <ng-container matColumnDef="purchase">
+      <th mat-header-cell *matHeaderCellDef>{{ 'Purchase' | t }}</th>
+      <td mat-cell *matCellDef="let purchase" data-label="">
+        <div class="cell-stack">
+          <a class="cell-link" [routerLink]="[purchase.id]">{{ number(purchase.id) }}</a>
+          <span class="muted">
+            {{ purchase.purchaseDate | date: 'mediumDate' }} ·
+            {{ (purchase.lineCount === 1 ? '1 line' : '{count} lines') | t: { count: purchase.lineCount } }}
+          </span>
+        </div>
+      </td>
+    </ng-container>
+
+    <ng-container matColumnDef="supplier">
+      <th mat-header-cell *matHeaderCellDef>{{ 'Supplier' | t }}</th>
+      <td mat-cell *matCellDef="let purchase" [attr.data-label]="'Supplier' | t">
+        <div class="cell-stack">
+          <span>{{ purchase.supplierName }}</span>
+          @if (purchase.supplierReference) {
+            <span class="muted">{{ 'Invoice {reference}' | t: { reference: purchase.supplierReference } }}</span>
+          }
+        </div>
+      </td>
+    </ng-container>
+
+    <ng-container matColumnDef="total">
+      <th mat-header-cell *matHeaderCellDef>{{ 'Total incl. VAT' | t }}</th>
+      <td mat-cell *matCellDef="let purchase" [attr.data-label]="'Total' | t" class="amount">
+        {{ purchase.total | number: '1.3-3' }} {{ currency }}
+      </td>
+    </ng-container>
+
+    <ng-container matColumnDef="payment">
+      <th mat-header-cell *matHeaderCellDef>{{ 'Payment' | t }}</th>
+      <td mat-cell *matCellDef="let purchase" [attr.data-label]="'Payment' | t">
+        <span class="payment">
+          @if (canWrite()) {
+            <button
+              type="button"
+              class="status"
+              [class]="statusClass(purchase.paymentStatus)"
+              [attr.aria-label]="
+                '{status}. Change payment for {number}'
+                  | t: { status: (paymentLabel(purchase.paymentStatus) | t), number: number(purchase.id) }
+              "
+              (click)="editPayment(purchase)"
+            >
+              {{ paymentLabel(purchase.paymentStatus) | t }}
+            </button>
+          } @else {
+            <span class="status" [class]="statusClass(purchase.paymentStatus)">
+              {{ paymentLabel(purchase.paymentStatus) | t }}
+            </span>
+          }
+          @if (purchase.paymentStatus === 'PartiallyPaid') {
+            <span class="muted amount">{{ '{amount} due' | t: { amount: (purchase.amountDue | number: '1.3-3') } }}</span>
+          }
+        </span>
+      </td>
+    </ng-container>
+
+    <ng-container matColumnDef="actions">
+      <th mat-header-cell *matHeaderCellDef>
+        <span class="cdk-visually-hidden">{{ 'Actions' | t }}</span>
+      </th>
+      <td mat-cell *matCellDef="let purchase" class="actions-cell">
+        <button
+          matIconButton
+          [matMenuTriggerFor]="menu"
+          [attr.aria-label]="'Actions for {name}' | t: { name: number(purchase.id) }"
+        >
+          <mat-icon>more_vert</mat-icon>
+        </button>
+        <mat-menu #menu="matMenu" xPosition="before">
+          <a mat-menu-item [routerLink]="[purchase.id]">
+            <mat-icon>{{ canWrite() ? 'edit' : 'visibility' }}</mat-icon>
+            <span>{{ (canWrite() ? 'Edit' : 'View') | t }}</span>
+          </a>
+          @if (canWrite()) {
+            <button mat-menu-item (click)="editPayment(purchase)">
+              <mat-icon>payments</mat-icon>
+              <span>{{ 'Record payment' | t }}</span>
+            </button>
+            <button mat-menu-item (click)="delete(purchase)">
+              <mat-icon>delete</mat-icon>
+              <span>{{ 'Delete' | t }}</span>
+            </button>
+          }
+        </mat-menu>
+      </td>
+    </ng-container>
+
+    <tr mat-header-row *matHeaderRowDef="columns"></tr>
+    <tr mat-row *matRowDef="let row; columns: columns"></tr>
+  </table>
+
+  @if (!loading() && purchases().length === 0 && !error()) {
+    <p class="empty-state">{{ 'No purchases match these filters.' | t }}</p>
+  }
+
+  <mat-paginator
+    [length]="total()"
+    [pageIndex]="page()"
+    [pageSize]="pageSize()"
+    [pageSizeOptions]="[10, 20, 50, 100]"
+    (page)="onPage($event)"
+    [attr.aria-label]="'Purchase pages' | t"
+  />
+</div>

@@ -200,6 +200,8 @@ export interface ArticleOption {
   name: string;
   brand: string | null;
   salePrice: number;
+  /** Only sent to people who may record purchases. */
+  purchasePrice: number | null;
   quantity: number;
 }
 
@@ -212,8 +214,16 @@ export const PAYMENT_STATUSES: { value: PaymentStatus; label: string }[] = [
   { value: 'Paid', label: 'Paid' },
 ];
 
-export function paymentLabel(status: PaymentStatus): string {
-  return PAYMENT_STATUSES.find((s) => s.value === status)!.label;
+/** What is being paid: French agrees the status with it (une commande payée, un achat payé). */
+export type PaymentContext = 'order' | 'purchase';
+
+/** The statuses with their translation keys for this context. */
+export function paymentStatuses(context: PaymentContext = 'order'): { value: PaymentStatus; label: string }[] {
+  return context === 'order' ? PAYMENT_STATUSES : PAYMENT_STATUSES.map((s) => ({ ...s, label: `${s.label}|${context}` }));
+}
+
+export function paymentLabel(status: PaymentStatus, context: PaymentContext = 'order'): string {
+  return paymentStatuses(context).find((s) => s.value === status)!.label;
 }
 
 /** Orders have no stored number; it is formed from the id, and the API search accepts it. */
@@ -221,7 +231,12 @@ export function orderNumber(id: number): string {
   return `ORD-${String(id).padStart(5, '0')}`;
 }
 
-/** The rate the API applies to new orders. Must match OrdersController.VatRate. */
+/** Purchases have no stored number either. Must match PurchasesController.NumberPrefix. */
+export function purchaseNumber(id: number): string {
+  return `ACH-${String(id).padStart(5, '0')}`;
+}
+
+/** The rate the API applies to new orders and purchases. Must match Payments.VatRate. */
 export const VAT_RATE = 0.19;
 
 export interface OrderSummary {
@@ -300,6 +315,58 @@ export interface OrderStats {
   amountDue: number;
 }
 
+export interface PurchaseSummary {
+  id: number;
+  purchaseDate: string;
+  supplierId: number;
+  supplierName: string;
+  supplierReference: string | null;
+  lineCount: number;
+  total: number;
+  paymentStatus: PaymentStatus;
+  amountPaid: number;
+  amountDue: number;
+  createdAt: string;
+}
+
+export interface Purchase {
+  id: number;
+  purchaseDate: string;
+  supplier: { id: number; name: string; city: string | null; phone: string | null; taxNumber: string | null };
+  supplierReference: string | null;
+  notes: string | null;
+  /** Unit prices are costs before tax. */
+  lines: OrderLine[];
+  vatRate: number;
+  subtotal: number;
+  vatAmount: number;
+  total: number;
+  paymentStatus: PaymentStatus;
+  amountPaid: number;
+  amountDue: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SavePurchaseRequest extends SavePaymentRequest {
+  purchaseDate: string;
+  supplierId: number;
+  supplierReference: string | null;
+  notes: string | null;
+  lines: { articleId: number; quantity: number; unitPrice: number }[];
+}
+
+export interface PurchaseQuery {
+  search?: string;
+  paymentStatus?: PaymentStatus | null;
+  supplierId?: number | null;
+  page: number;
+  pageSize: number;
+}
+
+/** Purchases not fully paid, and what is still owed to suppliers. */
+export type PurchaseStats = OrderStats;
+
 export interface Company {
   name: string;
   address: string | null;
@@ -329,4 +396,6 @@ export const Permissions = {
   customersWrite: 'customers.write',
   ordersRead: 'orders.read',
   ordersWrite: 'orders.write',
+  purchasesRead: 'purchases.read',
+  purchasesWrite: 'purchases.write',
 } as const;

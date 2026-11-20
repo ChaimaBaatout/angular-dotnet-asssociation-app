@@ -29,7 +29,7 @@ public class SuppliersController(AppDbContext db) : ControllerBase
 
     /// <summary>Names only, so anyone who can view articles can see and choose their supplier.</summary>
     [HttpGet("options")]
-    [Authorize(Permissions.ArticlesRead)]
+    [Authorize(Permissions.Any.PickSuppliers)]
     public async Task<IReadOnlyList<ContactOptionDto>> Options() =>
         await db.Suppliers.AsNoTracking().OrderBy(s => s.Name)
             .Select(s => new ContactOptionDto(s.Id, s.Name)).ToListAsync();
@@ -76,6 +76,14 @@ public class SuppliersController(AppDbContext db) : ControllerBase
     {
         var supplier = await db.Suppliers.SingleOrDefaultAsync(s => s.Id == id);
         if (supplier is null) return NotFound();
+
+        var purchases = await db.Purchases.CountAsync(p => p.SupplierId == id);
+        if (purchases > 0)
+        {
+            return ConflictDetail(purchases == 1
+                ? T("1 purchase was made from this supplier. Deactivate the supplier instead.")
+                : T("{0} purchases were made from this supplier. Deactivate the supplier instead.", purchases));
+        }
 
         var articles = await db.Articles.CountAsync(a => a.SupplierId == id);
         if (articles > 0)
