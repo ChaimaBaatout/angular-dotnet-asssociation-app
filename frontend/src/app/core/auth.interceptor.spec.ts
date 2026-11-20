@@ -17,6 +17,7 @@ const session = (accessToken: string): SessionResponse => ({
     profileName: 'P',
     permissions: [],
     mustChangePassword: false,
+    language: 'en',
   },
 });
 

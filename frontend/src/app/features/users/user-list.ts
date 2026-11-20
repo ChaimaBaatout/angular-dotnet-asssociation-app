@@ -18,6 +18,7 @@ import { catchError, debounceTime, EMPTY, Subject, switchMap, tap } from 'rxjs';
 import { ProfilesApi, UsersApi } from '../../core/api';
 import { AuthService } from '../../core/auth.service';
 import { errorMessage } from '../../core/errors';
+import { I18n, TranslatePipe } from '../../core/i18n';
 import { Permissions, ProfileOption, User } from '../../core/models';
 import { ConfirmDialog, ConfirmDialogData, TemporaryPasswordDialog } from '../../shared/dialogs';
 
@@ -38,6 +39,7 @@ import { ConfirmDialog, ConfirmDialogData, TemporaryPasswordDialog } from '../..
     MatDialogModule,
     MatSnackBarModule,
     MatProgressBarModule,
+    TranslatePipe,
   ],
   templateUrl: './user-list.html',
   styleUrl: './user-list.scss',
@@ -48,6 +50,7 @@ export class UserList implements OnInit {
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
   protected readonly auth = inject(AuthService);
+  private readonly i18n = inject(I18n);
 
   protected readonly columns = ['name', 'profile', 'status', 'lastLogin', 'actions'];
   protected readonly filters = inject(FormBuilder).nonNullable.group({
@@ -116,9 +119,12 @@ export class UserList implements OnInit {
 
   protected resetPassword(user: User): void {
     this.confirm({
-      title: 'Reset password?',
-      message: `${user.email} will be signed out and must sign in with a new temporary password. This also unlocks the account.`,
-      confirmLabel: 'Reset password',
+      title: this.i18n.t('Reset password?'),
+      message: this.i18n.t(
+        '{email} will be signed out and must sign in with a new temporary password. This also unlocks the account.',
+        { email: user.email },
+      ),
+      confirmLabel: this.i18n.t('Reset password'),
     }).subscribe((confirmed) => {
       if (!confirmed) return;
       this.api.resetPassword(user.id).subscribe({
@@ -136,9 +142,12 @@ export class UserList implements OnInit {
 
   protected delete(user: User): void {
     this.confirm({
-      title: 'Delete user?',
-      message: `${user.email} will be permanently deleted. This cannot be undone. To keep their history, deactivate them instead.`,
-      confirmLabel: 'Delete',
+      title: this.i18n.t('Delete user?'),
+      message: this.i18n.t(
+        '{email} will be permanently deleted. This cannot be undone. To keep their history, deactivate them instead.',
+        { email: user.email },
+      ),
+      confirmLabel: this.i18n.t('Delete'),
     }).subscribe((confirmed) => {
       if (!confirmed) return;
       this.api.delete(user.id).subscribe({
@@ -156,7 +165,8 @@ export class UserList implements OnInit {
     return this.dialog.open<ConfirmDialog, ConfirmDialogData, boolean>(ConfirmDialog, { data }).afterClosed();
   }
 
+  /** Shows a message, translating it if it is one of the app's own. */
   private notify(message: string): void {
-    this.snackBar.open(message, undefined, { duration: 4000 });
+    this.snackBar.open(this.i18n.t(message), undefined, { duration: 4000 });
   }
 }

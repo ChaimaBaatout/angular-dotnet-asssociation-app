@@ -18,6 +18,7 @@ import { catchError, debounceTime, EMPTY, Subject, switchMap, tap } from 'rxjs';
 import { ContactsApi, OrdersApi } from '../../core/api';
 import { AuthService } from '../../core/auth.service';
 import { errorMessage } from '../../core/errors';
+import { I18n, TranslatePipe } from '../../core/i18n';
 import {
   ContactOption,
   CURRENCY,
@@ -50,6 +51,7 @@ import { PaymentDialog, PaymentDialogData } from './payment';
     MatDialogModule,
     MatSnackBarModule,
     MatProgressBarModule,
+    TranslatePipe,
   ],
   templateUrl: './order-list.html',
   styles: `
@@ -103,6 +105,7 @@ export class OrderList implements OnInit {
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
   private readonly auth = inject(AuthService);
+  private readonly i18n = inject(I18n);
 
   protected readonly currency = CURRENCY;
   protected readonly number = orderNumber;
@@ -185,16 +188,19 @@ export class OrderList implements OnInit {
       .afterClosed()
       .subscribe((saved) => {
         if (!saved) return;
-        this.notify(`Payment for ${data.number} was saved.`);
+        this.notify(this.i18n.t('Payment for {number} was saved.', { number: data.number }));
         this.reload();
       });
   }
 
   protected delete(order: OrderSummary): void {
     const data: ConfirmDialogData = {
-      title: 'Delete order?',
-      message: `${orderNumber(order.id)} will be permanently deleted and its articles put back in stock. This cannot be undone.`,
-      confirmLabel: 'Delete',
+      title: this.i18n.t('Delete order?'),
+      message: this.i18n.t(
+        '{number} will be permanently deleted and its articles put back in stock. This cannot be undone.',
+        { number: orderNumber(order.id) },
+      ),
+      confirmLabel: this.i18n.t('Delete'),
     };
     this.dialog
       .open<ConfirmDialog, ConfirmDialogData, boolean>(ConfirmDialog, { data })
@@ -203,11 +209,11 @@ export class OrderList implements OnInit {
         if (!confirmed) return;
         this.api.delete(order.id).subscribe({
           next: () => {
-            this.notify(`${orderNumber(order.id)} was deleted.`);
+            this.notify(this.i18n.t('{name} was deleted.', { name: orderNumber(order.id) }));
             if (this.orders().length === 1 && this.page() > 0) this.page.update((p) => p - 1);
             this.reload();
           },
-          error: (error) => this.notify(errorMessage(error)),
+          error: (error) => this.notify(this.i18n.t(errorMessage(error))),
         });
       });
   }

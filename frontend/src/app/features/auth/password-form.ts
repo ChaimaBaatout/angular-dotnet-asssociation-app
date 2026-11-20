@@ -12,6 +12,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { AuthService } from '../../core/auth.service';
 import { applyServerErrors } from '../../core/errors';
+import { TranslatePipe } from '../../core/i18n';
 
 export function passwordsMatch(group: AbstractControl): ValidationErrors | null {
   return group.get('newPassword')?.value === group.get('confirmPassword')?.value ? null : { mismatch: true };
@@ -19,12 +20,13 @@ export function passwordsMatch(group: AbstractControl): ValidationErrors | null 
 
 @Component({
   selector: 'app-password-form',
-  imports: [ReactiveFormsModule, MatFormFieldModule, MatInputModule, MatButtonModule],
+  imports: [ReactiveFormsModule, MatFormFieldModule, MatInputModule, MatButtonModule, TranslatePipe],
   templateUrl: './password-form.html',
 })
 export class PasswordForm {
   private readonly auth = inject(AuthService);
 
+  /** In English; it is translated when shown. */
   readonly submitLabel = input('Change password');
   readonly changed = output<void>();
 

@@ -1,44 +1,65 @@
 <header class="page-header">
-  <h1>My account</h1>
+  <h1>{{ 'My account' | t }}</h1>
 </header>
 
 <section class="panel">
-  <h2>Personal details</h2>
+  <h2>{{ 'Personal details' | t }}</h2>
   <p class="muted">
-    Signed in as {{ auth.user()?.email }} with the {{ auth.user()?.profileName }} profile. Only an administrator can
-    change your email or profile.
+    {{
+      'Signed in as {email} with the {profile} profile. Only an administrator can change your email or profile.'
+        | t: { email: auth.user()?.email, profile: auth.user()?.profileName }
+    }}
   </p>
 
   @if (error(); as message) {
-    <p class="form-error" role="alert">{{ message }}</p>
+    <p class="form-error" role="alert">{{ message | t }}</p>
   }
 
   <form [formGroup]="form" (ngSubmit)="save()" novalidate>
     <div class="form-grid">
       <mat-form-field>
-        <mat-label>First name</mat-label>
+        <mat-label>{{ 'First name' | t }}</mat-label>
         <input matInput formControlName="firstName" autocomplete="given-name" />
-        <mat-error>{{ form.controls.firstName.getError('server') ?? 'Enter your first name.' }}</mat-error>
+        <mat-error>{{ form.controls.firstName.getError('server') ?? ('Enter your first name.' | t) }}</mat-error>
       </mat-form-field>
       <mat-form-field>
-        <mat-label>Last name</mat-label>
+        <mat-label>{{ 'Last name' | t }}</mat-label>
         <input matInput formControlName="lastName" autocomplete="family-name" />
-        <mat-error>{{ form.controls.lastName.getError('server') ?? 'Enter your last name.' }}</mat-error>
+        <mat-error>{{ form.controls.lastName.getError('server') ?? ('Enter your last name.' | t) }}</mat-error>
       </mat-form-field>
       <mat-form-field>
-        <mat-label>Phone number</mat-label>
+        <mat-label>{{ 'Phone number' | t }}</mat-label>
         <input matInput type="tel" formControlName="phoneNumber" autocomplete="tel" />
-        <mat-error>{{ form.controls.phoneNumber.getError('server') ?? 'Enter a valid phone number.' }}</mat-error>
+        <mat-error>{{ form.controls.phoneNumber.getError('server') ?? ('Enter a valid phone number.' | t) }}</mat-error>
       </mat-form-field>
     </div>
     <div class="form-actions">
-      <button matButton="filled" type="submit" [disabled]="busy() || form.pristine">Save</button>
+      <button matButton="filled" type="submit" [disabled]="busy() || form.pristine">{{ 'Save' | t }}</button>
     </div>
   </form>
 </section>
 
 <section class="panel">
-  <h2>Password</h2>
+  <h2 id="language-title">{{ 'Language' | t }}</h2>
+  <p class="muted">{{ 'The language of the app and of the emails you receive.' | t }}</p>
+  @if (languageError(); as message) {
+    <p class="form-error" role="alert">{{ message | t }}</p>
+  }
+  <mat-radio-group
+    class="languages"
+    aria-labelledby="language-title"
+    [value]="i18n.language()"
+    [disabled]="languageBusy()"
+    (change)="setLanguage($event.value)"
+  >
+    @for (language of languages; track language.value) {
+      <mat-radio-button [value]="language.value" [attr.lang]="language.value">{{ language.label }}</mat-radio-button>
+    }
+  </mat-radio-group>
+</section>
+
+<section class="panel">
+  <h2>{{ 'Password' | t }}</h2>
   <app-password-form (changed)="passwordChanged()" />
 </section>
 

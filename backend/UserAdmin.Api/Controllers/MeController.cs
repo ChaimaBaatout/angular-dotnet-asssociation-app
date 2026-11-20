@@ -5,6 +5,7 @@ using UserAdmin.Api.Auth;
 using UserAdmin.Api.Contracts;
 using UserAdmin.Api.Data;
 using UserAdmin.Api.Domain;
+using static UserAdmin.Api.Localization.Texts;
 
 namespace UserAdmin.Api.Controllers;
 
@@ -33,6 +34,14 @@ public class MeController(
         return await sessions.GetCurrentUserAsync(user.Id);
     }
 
+    [HttpPut("language")]
+    public async Task<CurrentUserDto> SetLanguage(SetLanguageRequest request)
+    {
+        await db.Users.Where(u => u.Id == User.GetUserId())
+            .ExecuteUpdateAsync(s => s.SetProperty(u => u.Language, request.Language));
+        return await sessions.GetCurrentUserAsync(User.GetUserId());
+    }
+
     /// <summary>Changes the password, signs out all other sessions and returns a fresh one for this browser.</summary>
     [HttpPost("password")]
     public async Task<ActionResult<SessionResponse>> ChangePassword(ChangePasswordRequest request)
@@ -40,9 +49,9 @@ public class MeController(
         var user = await db.Users.SingleAsync(u => u.Id == User.GetUserId());
 
         if (hasher.VerifyHashedPassword(user, user.PasswordHash, request.CurrentPassword) == PasswordVerificationResult.Failed)
-            return ValidationError(nameof(request.CurrentPassword), "The current password is incorrect.");
+            return ValidationError(nameof(request.CurrentPassword), T("The current password is incorrect."));
         if (request.NewPassword == request.CurrentPassword)
-            return ValidationError(nameof(request.NewPassword), "The new password must be different from the current one.");
+            return ValidationError(nameof(request.NewPassword), T("The new password must be different from the current one."));
 
         hasher.Set(user, request.NewPassword);
         user.MustChangePassword = false;
@@ -70,9 +79,9 @@ public class MeController(
     {
         var user = await db.Users.SingleAsync(u => u.Id == User.GetUserId());
         if (user.MustChangePassword)
-            return Problem(detail: "Replace your temporary password first.", statusCode: StatusCodes.Status403Forbidden);
+            return Problem(detail: T("Replace your temporary password first."), statusCode: StatusCodes.Status403Forbidden);
         if (hasher.VerifyHashedPassword(user, user.PasswordHash, request.CurrentPassword) == PasswordVerificationResult.Failed)
-            return ValidationError(nameof(request.CurrentPassword), "The current password is incorrect.");
+            return ValidationError(nameof(request.CurrentPassword), T("The current password is incorrect."));
 
         var raw = await tokens.IssueAsync(user.Id, UserTokenPurpose.QrLogin, QrCodeLifetime);
         return new QrCodeResponse(raw, DateTimeOffset.UtcNow + QrCodeLifetime);

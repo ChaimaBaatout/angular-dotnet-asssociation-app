@@ -1,32 +1,40 @@
 <div class="auth-page">
   <main class="auth-card">
-    <h1>Sign in with a QR code</h1>
-    <p class="muted">Show your account's code to the camera, or choose a saved picture of it.</p>
+    <app-language-switch />
+    <h1>{{ 'Sign in with a QR code' | t }}</h1>
+    <p class="muted">{{ 'Show the QR code of your account to the camera, or choose a saved picture of it.' | t }}</p>
 
     @if (error(); as message) {
-      <p class="form-error" role="alert">{{ message }}</p>
+      <p class="form-error" role="alert">{{ message | t }}</p>
     }
 
-    <video #video [hidden]="!scanning()" muted playsinline aria-label="Camera preview"></video>
+    <video #video [hidden]="!scanning()" muted playsinline [attr.aria-label]="'Camera preview' | t"></video>
 
     <div class="options">
       @if (scanning()) {
-        <button matButton="outlined" type="button" (click)="stopCamera()">Stop camera</button>
+        <button matButton="outlined" type="button" (click)="stopCamera()">{{ 'Stop camera' | t }}</button>
       } @else {
         <button matButton="filled" type="button" [disabled]="busy()" (click)="startCamera()">
           <mat-icon>photo_camera</mat-icon>
-          Use camera
+          {{ 'Use camera' | t }}
         </button>
       }
       <button matButton="outlined" type="button" [disabled]="busy()" (click)="file.click()">
         <mat-icon>image</mat-icon>
-        Choose a picture
+        {{ 'Choose a picture' | t }}
       </button>
-      <input #file hidden type="file" accept="image/*" aria-label="Picture of a QR code" (change)="readFile(file)" />
+      <input
+        #file
+        hidden
+        type="file"
+        accept="image/*"
+        [attr.aria-label]="'Picture of a QR code' | t"
+        (change)="readFile(file)"
+      />
     </div>
 
     <p class="auth-links">
-      <a routerLink="/login">Sign in with a password</a>
+      <a routerLink="/login">{{ 'Sign in with a password' | t }}</a>
     </p>
   </main>
 </div>

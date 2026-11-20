@@ -1,18 +1,20 @@
 import { Component, ElementRef, inject, OnDestroy, signal, viewChild } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import jsQR from 'jsqr';
 import { AuthService } from '../../core/auth.service';
 import { errorMessage } from '../../core/errors';
+import { TranslatePipe } from '../../core/i18n';
 import { tokenFromQrText } from '../../core/link-token';
+import { LanguageSwitch } from '../../shared/language-switch';
 
 const NOT_A_SIGN_IN_CODE = 'This is not an Admin Portal sign-in code.';
 
 /** Signs in by reading a QR code with this device's camera, or from a saved picture of it. */
 @Component({
   selector: 'app-qr-scan',
-  imports: [RouterLink, MatButtonModule, MatIconModule],
+  imports: [RouterLink, MatButtonModule, MatIconModule, TranslatePipe, LanguageSwitch],
   templateUrl: './qr-scan.html',
   styles: `
     video {
@@ -35,7 +37,6 @@ const NOT_A_SIGN_IN_CODE = 'This is not an Admin Portal sign-in code.';
 })
 export class QrScan implements OnDestroy {
   private readonly auth = inject(AuthService);
-  private readonly router = inject(Router);
   private readonly video = viewChild.required<ElementRef<HTMLVideoElement>>('video');
   private readonly canvas = document.createElement('canvas');
 
@@ -124,7 +125,7 @@ export class QrScan implements OnDestroy {
     }
     this.busy.set(true);
     this.auth.qrLogin(token).subscribe({
-      next: () => void this.router.navigateByUrl('/'),
+      next: () => this.auth.enter('/'),
       error: (error) => {
         this.busy.set(false);
         this.error.set(errorMessage(error));

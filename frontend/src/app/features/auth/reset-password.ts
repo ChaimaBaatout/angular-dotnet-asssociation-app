@@ -6,13 +6,23 @@ import { MatInputModule } from '@angular/material/input';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
 import { applyServerErrors } from '../../core/errors';
+import { TranslatePipe } from '../../core/i18n';
 import { tokenFromFragment } from '../../core/link-token';
+import { LanguageSwitch } from '../../shared/language-switch';
 import { passwordsMatch } from './password-form';
 
 /** Where emailed links land, both to finish signing up and after a forgotten password. */
 @Component({
   selector: 'app-reset-password',
-  imports: [ReactiveFormsModule, RouterLink, MatFormFieldModule, MatInputModule, MatButtonModule],
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    MatFormFieldModule,
+    MatInputModule,
+    MatButtonModule,
+    TranslatePipe,
+    LanguageSwitch,
+  ],
   templateUrl: './reset-password.html',
 })
 export class ResetPassword {

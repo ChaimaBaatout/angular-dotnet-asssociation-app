@@ -40,12 +40,15 @@ public record CurrentUserDto(
     string? PhoneNumber,
     string ProfileName,
     IReadOnlyList<string> Permissions,
-    bool MustChangePassword);
+    bool MustChangePassword,
+    string Language);
+
+public record SetLanguageRequest([Required, RegularExpression("^(fr|en)$")] string Language);
 
 public record UpdateMeRequest(
     [Required, StringLength(100)] string FirstName,
     [Required, StringLength(100)] string LastName,
-    [Phone, StringLength(30)] string? PhoneNumber);
+    [Phone(ErrorMessage = "Enter a valid phone number."), StringLength(30)] string? PhoneNumber);
 
 public record UserDto(
     int Id,
@@ -67,7 +70,7 @@ public record SaveUserRequest(
     [Required, EmailAddress, StringLength(256)] string Email,
     [Required, StringLength(100)] string FirstName,
     [Required, StringLength(100)] string LastName,
-    [Phone, StringLength(30)] string? PhoneNumber,
+    [Phone(ErrorMessage = "Enter a valid phone number."), StringLength(30)] string? PhoneNumber,
     [Range(1, int.MaxValue)] int ProfileId,
     bool IsActive = true);
 
@@ -112,7 +115,7 @@ public record SaveContactRequest(
     [Required, StringLength(200)] string Name,
     [StringLength(200)] string? ContactName,
     [EmailAddress, StringLength(256)] string? Email,
-    [Phone, StringLength(30)] string? Phone,
+    [Phone(ErrorMessage = "Enter a valid phone number."), StringLength(30)] string? Phone,
     [StringLength(300)] string? Address,
     [StringLength(100)] string? City,
     [StringLength(50)] string? TaxNumber,

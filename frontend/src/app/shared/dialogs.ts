@@ -2,6 +2,7 @@ import { Clipboard } from '@angular/cdk/clipboard';
 import { Component, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
+import { TranslatePipe } from '../core/i18n';
 
 export interface ConfirmDialogData {
   title: string;
@@ -9,15 +10,15 @@ export interface ConfirmDialogData {
   confirmLabel: string;
 }
 
-/** Closes with true when confirmed. */
+/** Closes with true when confirmed. The texts are shown as given, so pass them translated. */
 @Component({
   selector: 'app-confirm-dialog',
-  imports: [MatDialogModule, MatButtonModule],
+  imports: [MatDialogModule, MatButtonModule, TranslatePipe],
   template: `
     <h2 mat-dialog-title>{{ data.title }}</h2>
     <mat-dialog-content>{{ data.message }}</mat-dialog-content>
     <mat-dialog-actions align="end">
-      <button matButton mat-dialog-close>Cancel</button>
+      <button matButton mat-dialog-close>{{ 'Cancel' | t }}</button>
       <button matButton="filled" [mat-dialog-close]="true">{{ data.confirmLabel }}</button>
     </mat-dialog-actions>
   `,
@@ -33,19 +34,21 @@ export interface TemporaryPasswordDialogData {
 
 @Component({
   selector: 'app-temporary-password-dialog',
-  imports: [MatDialogModule, MatButtonModule],
+  imports: [MatDialogModule, MatButtonModule, TranslatePipe],
   template: `
-    <h2 mat-dialog-title>Temporary password</h2>
+    <h2 mat-dialog-title>{{ 'Temporary password' | t }}</h2>
     <mat-dialog-content>
       <p>
-        Give this password to <strong>{{ data.email }}</strong> over a secure channel. It will not be shown again, and
-        they will be asked to replace it when they sign in.
+        {{
+          'Give this password to {email} over a secure channel. It will not be shown again, and they will be asked to replace it when they sign in.'
+            | t: { email: data.email }
+        }}
       </p>
       <code class="password">{{ data.password }}</code>
     </mat-dialog-content>
     <mat-dialog-actions align="end">
-      <button matButton (click)="copy()">{{ copied() ? 'Copied' : 'Copy' }}</button>
-      <button matButton="filled" mat-dialog-close>Done</button>
+      <button matButton (click)="copy()">{{ (copied() ? 'Copied' : 'Copy') | t }}</button>
+      <button matButton="filled" mat-dialog-close>{{ 'Done' | t }}</button>
     </mat-dialog-actions>
   `,
   styles: `

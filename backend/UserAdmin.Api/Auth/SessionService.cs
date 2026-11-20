@@ -99,7 +99,7 @@ public class SessionService(
         await db.Users.AsNoTracking().Where(u => u.Id == userId)
             .Select(u => new CurrentUserDto(
                 u.Id, u.Email, u.FirstName, u.LastName, u.PhoneNumber, u.Profile.Name,
-                u.Profile.Permissions.Select(p => p.Permission).ToList(), u.MustChangePassword))
+                u.Profile.Permissions.Select(p => p.Permission).ToList(), u.MustChangePassword, u.Language))
             .SingleAsync();
 
     private Task RevokeWhereAsync(System.Linq.Expressions.Expression<Func<RefreshToken, bool>> filter)

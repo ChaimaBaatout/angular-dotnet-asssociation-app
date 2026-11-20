@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Mail;
 using System.Threading.Channels;
+using UserAdmin.Api.Localization;
 
 namespace UserAdmin.Api.Email;
 
@@ -72,44 +73,82 @@ public class EmailDispatcher(EmailQueue queue, IEmailSender sender, ILogger<Emai
     }
 }
 
-/// <summary>The account emails. Links use the configured address, never the request's Host header, which callers control.</summary>
+/// <summary>The account emails, in the account's language. Links use the configured address, never the request's Host header, which callers control.</summary>
 public class AccountMailer(EmailQueue queue, IConfiguration config)
 {
     private string SetPasswordLink(string token) =>
         $"{config["App:BaseUrl"]!.TrimEnd('/')}/reset-password#token={token}";
 
-    public void SendFinishSignUp(string email, string token) => queue.Enqueue(new EmailMessage(
-        email,
-        "Finish creating your Admin Portal account",
-        $"""
-        Choose a password to finish creating your account:
+    public void SendFinishSignUp(string email, string language, string token) => queue.Enqueue(
+        language == Languages.French
+            ? new EmailMessage(
+                email,
+                "Terminez la création de votre compte Admin Portal",
+                $"""
+                Choisissez un mot de passe pour terminer la création de votre compte :
 
-        {SetPasswordLink(token)}
+                {SetPasswordLink(token)}
 
-        This link expires in 24 hours. If you did not sign up, you can ignore this email.
-        """));
+                Ce lien expire dans 24 heures. Si vous ne vous êtes pas inscrit, ignorez cet e-mail.
+                """)
+            : new EmailMessage(
+                email,
+                "Finish creating your Admin Portal account",
+                $"""
+                Choose a password to finish creating your account:
 
-    public void SendPasswordReset(string email, string token) => queue.Enqueue(new EmailMessage(
-        email,
-        "Reset your Admin Portal password",
-        $"""
-        Choose a new password:
+                {SetPasswordLink(token)}
 
-        {SetPasswordLink(token)}
+                This link expires in 24 hours. If you did not sign up, you can ignore this email.
+                """));
 
-        This link expires in 1 hour. If you did not ask for this, you can ignore this email and your password will not change.
-        """));
+    public void SendPasswordReset(string email, string language, string token) => queue.Enqueue(
+        language == Languages.French
+            ? new EmailMessage(
+                email,
+                "Réinitialisez votre mot de passe Admin Portal",
+                $"""
+                Choisissez un nouveau mot de passe :
 
-    public void SendAlreadyRegistered(string email, string token) => queue.Enqueue(new EmailMessage(
-        email,
-        "You already have an Admin Portal account",
-        $"""
-        Someone tried to sign up with this email, but it already has an account. You can sign in as usual.
+                {SetPasswordLink(token)}
 
-        If you have forgotten your password, choose a new one here:
+                Ce lien expire dans 1 heure. Si vous n'avez rien demandé, ignorez cet e-mail : votre mot de passe ne changera pas.
+                """)
+            : new EmailMessage(
+                email,
+                "Reset your Admin Portal password",
+                $"""
+                Choose a new password:
 
-        {SetPasswordLink(token)}
+                {SetPasswordLink(token)}
 
-        This link expires in 1 hour. If this was not you, you can ignore this email.
-        """));
+                This link expires in 1 hour. If you did not ask for this, you can ignore this email and your password will not change.
+                """));
+
+    public void SendAlreadyRegistered(string email, string language, string token) => queue.Enqueue(
+        language == Languages.French
+            ? new EmailMessage(
+                email,
+                "Vous avez déjà un compte Admin Portal",
+                $"""
+                Quelqu'un a essayé de s'inscrire avec cet e-mail, mais il a déjà un compte. Vous pouvez vous connecter comme d'habitude.
+
+                Si vous avez oublié votre mot de passe, choisissez-en un nouveau ici :
+
+                {SetPasswordLink(token)}
+
+                Ce lien expire dans 1 heure. Si ce n'était pas vous, ignorez cet e-mail.
+                """)
+            : new EmailMessage(
+                email,
+                "You already have an Admin Portal account",
+                $"""
+                Someone tried to sign up with this email, but it already has an account. You can sign in as usual.
+
+                If you have forgotten your password, choose a new one here:
+
+                {SetPasswordLink(token)}
+
+                This link expires in 1 hour. If this was not you, you can ignore this email.
+                """));
 }

@@ -8,6 +8,8 @@ using UserAdmin.Api.Contracts;
 using UserAdmin.Api.Data;
 using UserAdmin.Api.Domain;
 using UserAdmin.Api.Email;
+using UserAdmin.Api.Localization;
+using static UserAdmin.Api.Localization.Texts;
 
 namespace UserAdmin.Api.Controllers;
 
@@ -85,6 +87,7 @@ public class AuthController(
                 Email = email,
                 FirstName = request.FirstName.Trim(),
                 LastName = request.LastName.Trim(),
+                Language = Languages.Current,
                 ProfileId = await db.Profiles.Where(p => p.IsDefault).Select(p => p.Id).SingleAsync(),
             };
             db.Users.Add(user);
@@ -121,7 +124,7 @@ public class AuthController(
     {
         var token = await tokens.FindValidAsync(request.Token, UserTokenPurpose.SetPassword);
         if (token is null || !token.User.IsActive)
-            return Problem(detail: "This link is invalid or has expired. Request a new one.", statusCode: StatusCodes.Status400BadRequest);
+            return Problem(detail: T("This link is invalid or has expired. Request a new one."), statusCode: StatusCodes.Status400BadRequest);
 
         var user = token.User;
         hasher.Set(user, request.NewPassword);
@@ -140,7 +143,7 @@ public class AuthController(
         var token = await tokens.FindValidAsync(request.Token, UserTokenPurpose.QrLogin);
         var now = DateTimeOffset.UtcNow;
         if (token is null || !token.User.IsActive || token.User.LockoutEnd > now)
-            return Problem(detail: "This QR code is not valid or has expired.", statusCode: StatusCodes.Status401Unauthorized);
+            return Problem(detail: T("This QR code is not valid or has expired."), statusCode: StatusCodes.Status401Unauthorized);
 
         token.User.LastLoginAt = now;
         return await sessions.StartAsync(token.User);
@@ -167,16 +170,16 @@ public class AuthController(
 
         if (user.PasswordHash == "")
         {
-            mailer.SendFinishSignUp(user.Email, await tokens.IssueAsync(user.Id, UserTokenPurpose.SetPassword, SignUpLinkLifetime));
+            mailer.SendFinishSignUp(user.Email, user.Language, await tokens.IssueAsync(user.Id, UserTokenPurpose.SetPassword, SignUpLinkLifetime));
             return;
         }
 
         var token = await tokens.IssueAsync(user.Id, UserTokenPurpose.SetPassword, ResetLinkLifetime);
-        if (isReset) mailer.SendPasswordReset(user.Email, token);
-        else mailer.SendAlreadyRegistered(user.Email, token);
+        if (isReset) mailer.SendPasswordReset(user.Email, user.Language, token);
+        else mailer.SendAlreadyRegistered(user.Email, user.Language, token);
     }
 
     private ObjectResult InvalidCredentials() => Problem(
-        detail: "Invalid email or password. Accounts are locked for 15 minutes after repeated failed attempts.",
+        detail: T("Invalid email or password. Accounts are locked for 15 minutes after repeated failed attempts."),
         statusCode: StatusCodes.Status401Unauthorized);
 }

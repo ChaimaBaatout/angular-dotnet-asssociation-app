@@ -11,6 +11,7 @@ import { Router, RouterLink } from '@angular/router';
 import { ContactsApi } from '../../core/api';
 import { AuthService } from '../../core/auth.service';
 import { applyServerErrors, errorMessage } from '../../core/errors';
+import { I18n, TranslatePipe } from '../../core/i18n';
 import { Contact, SaveContactRequest } from '../../core/models';
 import { CONTACT_KINDS, ContactKind } from './contact-kinds';
 
@@ -26,6 +27,7 @@ import { CONTACT_KINDS, ContactKind } from './contact-kinds';
     MatButtonModule,
     MatIconModule,
     MatSnackBarModule,
+    TranslatePipe,
   ],
   templateUrl: './contact-form.html',
 })
@@ -34,6 +36,7 @@ export class ContactForm implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly i18n = inject(I18n);
 
   /** Route data. */
   readonly kind = input.required<ContactKind>();
@@ -82,7 +85,7 @@ export class ContactForm implements OnInit {
       },
       error: (error) => {
         this.loadFailed.set(true);
-        this.error.set(error.status === 404 ? `This ${this.info().singular} no longer exists.` : errorMessage(error));
+        this.error.set(error.status === 404 ? this.info().notFound : errorMessage(error));
       },
     });
   }
@@ -113,7 +116,7 @@ export class ContactForm implements OnInit {
       : this.api.create(this.kind(), request);
     save.subscribe({
       next: (saved) => {
-        this.snackBar.open(`${saved.name} was saved.`, undefined, { duration: 3000 });
+        this.snackBar.open(this.i18n.t('{name} was saved.', { name: saved.name }), undefined, { duration: 3000 });
         void this.router.navigateByUrl(this.listUrl());
       },
       error: (error) => {

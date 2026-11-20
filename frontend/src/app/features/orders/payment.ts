@@ -8,6 +8,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatRadioModule } from '@angular/material/radio';
 import { OrdersApi } from '../../core/api';
 import { applyServerErrors } from '../../core/errors';
+import { TranslatePipe } from '../../core/i18n';
 import { CURRENCY, PAYMENT_STATUSES, PaymentStatus, SavePaymentRequest } from '../../core/models';
 
 export type PaymentGroup = FormGroup<{
@@ -44,36 +45,46 @@ export function paymentRequest(group: PaymentGroup): SavePaymentRequest {
 
 @Component({
   selector: 'app-payment-fields',
-  imports: [DecimalPipe, ReactiveFormsModule, MatRadioModule, MatFormFieldModule, MatInputModule],
+  imports: [DecimalPipe, ReactiveFormsModule, MatRadioModule, MatFormFieldModule, MatInputModule, TranslatePipe],
   template: `
-    <mat-radio-group class="statuses" [formControl]="group().controls.paymentStatus" aria-label="Payment status">
+    <mat-radio-group
+      class="statuses"
+      [formControl]="group().controls.paymentStatus"
+      [attr.aria-label]="'Payment status' | t"
+    >
       @for (status of statuses; track status.value) {
-        <mat-radio-button [value]="status.value">{{ status.label }}</mat-radio-button>
+        <mat-radio-button [value]="status.value">{{ status.label | t }}</mat-radio-button>
       }
     </mat-radio-group>
 
     @switch (group().controls.paymentStatus.value) {
       @case ('PartiallyPaid') {
         <mat-form-field class="amount">
-          <mat-label>Amount paid</mat-label>
+          <mat-label>{{ 'Amount paid' | t }}</mat-label>
           <input matInput type="number" min="0" step="0.001" [formControl]="group().controls.amountPaid" />
           <span matTextSuffix>{{ currency }}</span>
           @if (group().controls.amountPaid.valid) {
-            <mat-hint>Still due: {{ total() - group().controls.amountPaid.value | number: '1.3-3' }} {{ currency }}</mat-hint>
+            <mat-hint>
+              {{
+                'Still due: {amount}'
+                  | t: { amount: (total() - group().controls.amountPaid.value | number: '1.3-3') + ' ' + currency }
+              }}
+            </mat-hint>
           }
           <mat-error>
             {{
               group().controls.amountPaid.getError('server') ??
-                'Enter more than 0 and less than the total of ' + (total() | number: '1.3-3') + ', with up to 3 decimals.'
+                ('Enter more than 0 and less than the total of {total}, with up to 3 decimals.'
+                  | t: { total: (total() | number: '1.3-3') })
             }}
           </mat-error>
         </mat-form-field>
       }
       @case ('Paid') {
-        <p class="muted">Paid in full: {{ total() | number: '1.3-3' }} {{ currency }}</p>
+        <p class="muted">{{ 'Paid in full: {amount}' | t: { amount: (total() | number: '1.3-3') + ' ' + currency } }}</p>
       }
       @default {
-        <p class="muted">Still due: {{ total() | number: '1.3-3' }} {{ currency }}</p>
+        <p class="muted">{{ 'Still due: {amount}' | t: { amount: (total() | number: '1.3-3') + ' ' + currency } }}</p>
       }
     }
   `,
@@ -113,19 +124,19 @@ export interface PaymentDialogData {
 /** Records a payment from the orders list. Closes with true once saved. */
 @Component({
   selector: 'app-payment-dialog',
-  imports: [ReactiveFormsModule, MatDialogModule, MatButtonModule, PaymentFields],
+  imports: [ReactiveFormsModule, MatDialogModule, MatButtonModule, PaymentFields, TranslatePipe],
   template: `
-    <h2 mat-dialog-title>Payment for {{ data.number }}</h2>
+    <h2 mat-dialog-title>{{ 'Payment for {number}' | t: { number: data.number } }}</h2>
     <form [formGroup]="form" (ngSubmit)="save()" novalidate>
       <mat-dialog-content>
         @if (error(); as message) {
-          <p class="form-error" role="alert">{{ message }}</p>
+          <p class="form-error" role="alert">{{ message | t }}</p>
         }
         <app-payment-fields [group]="form" [total]="data.total" />
       </mat-dialog-content>
       <mat-dialog-actions align="end">
-        <button matButton type="button" mat-dialog-close>Cancel</button>
-        <button matButton="filled" type="submit" [disabled]="busy()">Save</button>
+        <button matButton type="button" mat-dialog-close>{{ 'Cancel' | t }}</button>
+        <button matButton="filled" type="submit" [disabled]="busy()">{{ 'Save' | t }}</button>
       </mat-dialog-actions>
     </form>
   `,

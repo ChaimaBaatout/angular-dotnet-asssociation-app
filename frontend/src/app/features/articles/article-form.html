@@ -1,119 +1,144 @@
 <a matButton class="back-link" routerLink="/articles">
   <mat-icon>arrow_back</mat-icon>
-  Articles
+  {{ 'Articles' | t }}
 </a>
 
 <header class="page-header">
-  <h1>{{ id() ? (canWrite() ? 'Edit article' : 'Article details') : 'New article' }}</h1>
+  <h1>{{ (id() ? (canWrite() ? 'Edit article' : 'Article details') : 'New article') | t }}</h1>
 </header>
 
 @if (error(); as message) {
-  <p class="form-error" role="alert">{{ message }}</p>
+  <p class="form-error" role="alert">{{ message | t }}</p>
 }
 
 @if (!loadFailed()) {
   <form [formGroup]="form" (ngSubmit)="save()" novalidate>
     <section class="panel">
-      <h2>Article</h2>
+      <h2>{{ 'Article' | t }}</h2>
       <div class="form-grid">
         <mat-form-field>
-          <mat-label>Reference</mat-label>
+          <mat-label>{{ 'Reference' | t }}</mat-label>
           <input matInput formControlName="reference" autocomplete="off" />
-          <mat-hint>The part number, unique in the catalogue</mat-hint>
-          <mat-error>{{ form.controls.reference.getError('server') ?? 'Enter a reference of up to 50 characters.' }}</mat-error>
+          <mat-hint>{{ 'The part number, unique in the catalogue' | t }}</mat-hint>
+          <mat-error>
+            {{ form.controls.reference.getError('server') ?? ('Enter a reference of up to 50 characters.' | t) }}
+          </mat-error>
         </mat-form-field>
         <mat-form-field>
-          <mat-label>Name</mat-label>
+          <mat-label>{{ 'Name' | t }}</mat-label>
           <input matInput formControlName="name" autocomplete="off" />
-          <mat-error>{{ form.controls.name.getError('server') ?? 'Enter a name.' }}</mat-error>
+          <mat-error>{{ form.controls.name.getError('server') ?? ('Enter a name.' | t) }}</mat-error>
         </mat-form-field>
         <mat-form-field>
-          <mat-label>Brand (optional)</mat-label>
+          <mat-label>{{ 'Brand (optional)' | t }}</mat-label>
           <input matInput formControlName="brand" autocomplete="off" />
-          <mat-error>{{ form.controls.brand.getError('server') ?? 'Use 100 characters or fewer.' }}</mat-error>
+          <mat-error>
+            {{ form.controls.brand.getError('server') ?? ('Use {max} characters or fewer.' | t: { max: 100 }) }}
+          </mat-error>
         </mat-form-field>
         <mat-form-field>
-          <mat-label>Category (optional)</mat-label>
+          <mat-label>{{ 'Category (optional)' | t }}</mat-label>
           <input matInput formControlName="category" autocomplete="off" [matAutocomplete]="categoryList" />
           <mat-autocomplete #categoryList="matAutocomplete">
             @for (category of categorySuggestions(); track category) {
               <mat-option [value]="category">{{ category }}</mat-option>
             }
           </mat-autocomplete>
-          <mat-error>{{ form.controls.category.getError('server') ?? 'Use 100 characters or fewer.' }}</mat-error>
+          <mat-error>
+            {{ form.controls.category.getError('server') ?? ('Use {max} characters or fewer.' | t: { max: 100 }) }}
+          </mat-error>
         </mat-form-field>
         <mat-form-field>
-          <mat-label>Supplier (optional)</mat-label>
+          <mat-label>{{ 'Supplier (optional)' | t }}</mat-label>
           <mat-select formControlName="supplierId">
-            <mat-option [value]="null">No supplier</mat-option>
+            <mat-option [value]="null">{{ 'No supplier' | t }}</mat-option>
             @for (supplier of suppliers(); track supplier.id) {
               <mat-option [value]="supplier.id">{{ supplier.name }}</mat-option>
             }
           </mat-select>
-          <mat-error>{{ form.controls.supplierId.getError('server') ?? 'Choose a supplier.' }}</mat-error>
+          <mat-error>{{ form.controls.supplierId.getError('server') ?? ('Choose a supplier.' | t) }}</mat-error>
         </mat-form-field>
         <mat-form-field>
-          <mat-label>Location (optional)</mat-label>
+          <mat-label>{{ 'Location (optional)' | t }}</mat-label>
           <input matInput formControlName="location" autocomplete="off" />
-          <mat-hint>Shelf or bin, such as A-12</mat-hint>
-          <mat-error>{{ form.controls.location.getError('server') ?? 'Use 50 characters or fewer.' }}</mat-error>
+          <mat-hint>{{ 'Shelf or bin, such as A-12' | t }}</mat-hint>
+          <mat-error>
+            {{ form.controls.location.getError('server') ?? ('Use {max} characters or fewer.' | t: { max: 50 }) }}
+          </mat-error>
         </mat-form-field>
       </div>
 
       <mat-form-field class="full-width">
-        <mat-label>Compatible vehicles (optional)</mat-label>
+        <mat-label>{{ 'Compatible vehicles (optional)' | t }}</mat-label>
         <textarea matInput formControlName="compatibility" rows="2" placeholder="Peugeot 208 1.6 HDi 2012–2019"></textarea>
-        <mat-hint>Included in searches</mat-hint>
-        <mat-error>{{ form.controls.compatibility.getError('server') ?? 'Use 500 characters or fewer.' }}</mat-error>
+        <mat-hint>{{ 'Included in searches' | t }}</mat-hint>
+        <mat-error>
+          {{ form.controls.compatibility.getError('server') ?? ('Use {max} characters or fewer.' | t: { max: 500 }) }}
+        </mat-error>
       </mat-form-field>
       <mat-form-field class="full-width">
-        <mat-label>Description (optional)</mat-label>
+        <mat-label>{{ 'Description (optional)' | t }}</mat-label>
         <textarea matInput formControlName="description" rows="3"></textarea>
-        <mat-error>{{ form.controls.description.getError('server') ?? 'Use 1000 characters or fewer.' }}</mat-error>
+        <mat-error>
+          {{ form.controls.description.getError('server') ?? ('Use {max} characters or fewer.' | t: { max: 1000 }) }}
+        </mat-error>
       </mat-form-field>
     </section>
 
     <section class="panel">
-      <h2>Prices and stock</h2>
+      <h2>{{ 'Prices and stock' | t }}</h2>
       <div class="form-grid">
         <mat-form-field>
-          <mat-label>Purchase price</mat-label>
+          <mat-label>{{ 'Purchase price' | t }}</mat-label>
           <input matInput type="number" min="0" step="0.001" formControlName="purchasePrice" />
           <span matTextSuffix>{{ currency }}</span>
-          <mat-error>{{ form.controls.purchasePrice.getError('server') ?? 'Enter a price of 0 or more, with up to 3 decimals.' }}</mat-error>
+          <mat-error>
+            {{ form.controls.purchasePrice.getError('server') ?? ('Enter a price of 0 or more, with up to 3 decimals.' | t) }}
+          </mat-error>
         </mat-form-field>
         <mat-form-field>
-          <mat-label>Sale price</mat-label>
+          <mat-label>{{ 'Sale price' | t }}</mat-label>
           <input matInput type="number" min="0" step="0.001" formControlName="salePrice" />
           <span matTextSuffix>{{ currency }}</span>
-          <mat-error>{{ form.controls.salePrice.getError('server') ?? 'Enter a price of 0 or more, with up to 3 decimals.' }}</mat-error>
+          <mat-error>
+            {{ form.controls.salePrice.getError('server') ?? ('Enter a price of 0 or more, with up to 3 decimals.' | t) }}
+          </mat-error>
         </mat-form-field>
         <mat-form-field>
-          <mat-label>Quantity in stock</mat-label>
+          <mat-label>{{ 'Quantity in stock' | t }}</mat-label>
           <input matInput type="number" min="0" step="1" formControlName="quantity" />
-          <mat-error>{{ form.controls.quantity.getError('server') ?? 'Enter a whole number of 0 or more.' }}</mat-error>
+          <mat-error>
+            {{ form.controls.quantity.getError('server') ?? ('Enter a whole number of 0 or more.' | t) }}
+          </mat-error>
         </mat-form-field>
         <mat-form-field>
-          <mat-label>Minimum stock</mat-label>
+          <mat-label>{{ 'Minimum stock' | t }}</mat-label>
           <input matInput type="number" min="0" step="1" formControlName="minimumStock" />
-          <mat-hint>Warn when stock falls to this level</mat-hint>
-          <mat-error>{{ form.controls.minimumStock.getError('server') ?? 'Enter a whole number of 0 or more.' }}</mat-error>
+          <mat-hint>{{ 'Warn when stock falls to this level' | t }}</mat-hint>
+          <mat-error>
+            {{ form.controls.minimumStock.getError('server') ?? ('Enter a whole number of 0 or more.' | t) }}
+          </mat-error>
         </mat-form-field>
       </div>
 
       <p>
-        <mat-slide-toggle formControlName="isActive">Active in the catalogue</mat-slide-toggle>
+        <mat-slide-toggle formControlName="isActive">{{ 'Active in the catalogue' | t }}</mat-slide-toggle>
       </p>
       @if (article(); as current) {
         <p class="muted">
-          Added {{ current.createdAt | date: 'mediumDate' }} · Last changed {{ current.updatedAt | date: 'medium' }}
+          {{
+            'Added {added} · Last changed {changed}'
+              | t: { added: (current.createdAt | date: 'mediumDate'), changed: (current.updatedAt | date: 'medium') }
+          }}
         </p>
       }
 
       @if (canWrite()) {
         <div class="form-actions">
-          <button matButton="filled" type="submit" [disabled]="busy()">{{ id() ? 'Save' : 'Create article' }}</button>
-          <a matButton routerLink="/articles">Cancel</a>
+          <button matButton="filled" type="submit" [disabled]="busy()">
+            {{ (id() ? 'Save' : 'Create article') | t }}
+          </button>
+          <a matButton routerLink="/articles">{{ 'Cancel' | t }}</a>
         </div>
       }
     </section>

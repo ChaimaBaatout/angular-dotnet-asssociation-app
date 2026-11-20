@@ -5,6 +5,7 @@ using UserAdmin.Api.Auth;
 using UserAdmin.Api.Contracts;
 using UserAdmin.Api.Data;
 using UserAdmin.Api.Domain;
+using static UserAdmin.Api.Localization.Texts;
 
 namespace UserAdmin.Api.Controllers;
 
@@ -129,8 +130,8 @@ public class ArticlesController(AppDbContext db) : ControllerBase
                 Status = StatusCodes.Status409Conflict,
                 Title = "Conflict",
                 Detail = orders == 1
-                    ? "This article is on 1 order. Deactivate it instead."
-                    : $"This article is on {orders} orders. Deactivate it instead.",
+                    ? T("This article is on 1 order. Deactivate it instead.")
+                    : T("This article is on {0} orders. Deactivate it instead.", orders),
             });
         }
 
@@ -142,7 +143,7 @@ public class ArticlesController(AppDbContext db) : ControllerBase
     private async Task<ActionResult?> CheckSupplierAsync(int? supplierId)
     {
         if (supplierId is null || await db.Suppliers.AnyAsync(s => s.Id == supplierId)) return null;
-        ModelState.AddModelError(nameof(SaveArticleRequest.SupplierId), "This supplier does not exist.");
+        ModelState.AddModelError(nameof(SaveArticleRequest.SupplierId), T("This supplier does not exist."));
         return ValidationProblem(ModelState);
     }
 
@@ -151,7 +152,7 @@ public class ArticlesController(AppDbContext db) : ControllerBase
         {
             Status = StatusCodes.Status409Conflict,
             Title = "Conflict",
-            Detail = "An article with this reference already exists.",
+            Detail = T("An article with this reference already exists."),
         });
 
     private static void Apply(Article article, SaveArticleRequest request)

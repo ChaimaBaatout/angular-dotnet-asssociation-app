@@ -14,6 +14,7 @@ import { catchError, debounceTime, distinctUntilChanged, filter, map, of, startW
 import { ArticlesApi, ContactsApi, OrdersApi } from '../../core/api';
 import { AuthService } from '../../core/auth.service';
 import { applyServerErrors, errorMessage } from '../../core/errors';
+import { I18n, TranslatePipe } from '../../core/i18n';
 import {
   ArticleOption,
   ContactOption,
@@ -59,6 +60,7 @@ function today(): string {
     MatIconModule,
     MatSnackBarModule,
     PaymentFields,
+    TranslatePipe,
   ],
   templateUrl: './order-form.html',
   styleUrl: './order-form.scss',
@@ -70,6 +72,7 @@ export class OrderForm implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly i18n = inject(I18n);
 
   /** Route parameter; absent when creating. */
   readonly id = input<string>();
@@ -78,8 +81,9 @@ export class OrderForm implements OnInit {
   protected readonly canWrite = computed(() => this.auth.can(Permissions.ordersWrite));
   protected readonly title = computed(() => {
     const id = this.id();
-    if (!id) return 'New order';
-    return `${this.canWrite() ? 'Edit ' : ''}${orderNumber(Number(id))}`;
+    if (!id) return this.i18n.t('New order');
+    const number = orderNumber(Number(id));
+    return this.canWrite() ? this.i18n.t('Edit {number}', { number }) : number;
   });
 
   protected readonly lines = new FormArray<LineGroup>([], Validators.required);
@@ -241,7 +245,7 @@ export class OrderForm implements OnInit {
     const save = existing ? this.api.update(existing.id, request) : this.api.create(request);
     save.subscribe({
       next: (saved) => {
-        this.snackBar.open(`${orderNumber(saved.id)} was saved.`, undefined, { duration: 3000 });
+        this.snackBar.open(this.i18n.t('{name} was saved.', { name: orderNumber(saved.id) }), undefined, { duration: 3000 });
         void this.router.navigate(print ? ['/orders', saved.id, 'print'] : ['/orders'], {
           queryParams: print ? { print: true } : {},
         });

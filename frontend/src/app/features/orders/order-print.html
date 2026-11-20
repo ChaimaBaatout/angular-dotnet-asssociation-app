@@ -1,17 +1,17 @@
 <div class="toolbar">
   <a matButton [routerLink]="['/orders', id()]">
     <mat-icon>arrow_back</mat-icon>
-    Back to the order
+    {{ 'Back to the order' | t }}
   </a>
-  <span class="hint">In the print dialog, choose <strong>Save as PDF</strong> as the printer to get a PDF file.</span>
+  <span class="hint">{{ 'In the print dialog, choose "Save as PDF" as the printer to get a PDF file.' | t }}</span>
   <button matButton="filled" type="button" [disabled]="!order()" (click)="printNow()">
     <mat-icon>print</mat-icon>
-    Print or save as PDF
+    {{ 'Print or save as PDF' | t }}
   </button>
 </div>
 
 @if (error(); as message) {
-  <p class="form-error" role="alert">{{ message }}</p>
+  <p class="form-error" role="alert">{{ message | t }}</p>
 }
 
 @if (order(); as o) {
@@ -27,19 +27,19 @@
             <p>{{ c.phone }}{{ c.phone && c.email ? ' · ' : '' }}{{ c.email }}</p>
           }
           @if (c.taxNumber) {
-            <p>Tax number (MF): {{ c.taxNumber }}</p>
+            <p>{{ 'Tax number (MF): {number}' | t: { number: c.taxNumber } }}</p>
           }
         }
       </div>
       <div class="document">
-        <h1>Order</h1>
+        <h1>{{ 'Order' | t }}</h1>
         <p class="doc-number">{{ number() }}</p>
-        <p>Date: {{ o.orderDate | date: 'longDate' : 'UTC' }}</p>
+        <p>{{ 'Date: {date}' | t: { date: (o.orderDate | date: 'longDate') } }}</p>
       </div>
     </header>
 
     <section class="customer">
-      <h2>Customer</h2>
+      <h2>{{ 'Customer' | t }}</h2>
       @if (o.customer; as customer) {
         <p class="customer-name">{{ customer.name }}</p>
         @if (customer.address || customer.city) {
@@ -49,21 +49,21 @@
           <p>{{ customer.phone }}{{ customer.phone && customer.email ? ' · ' : '' }}{{ customer.email }}</p>
         }
         @if (customer.taxNumber) {
-          <p>Tax number (MF): {{ customer.taxNumber }}</p>
+          <p>{{ 'Tax number (MF): {number}' | t: { number: customer.taxNumber } }}</p>
         }
       } @else {
-        <p class="customer-name">Walk-in customer</p>
+        <p class="customer-name">{{ 'Walk-in customer' | t }}</p>
       }
     </section>
 
     <table class="lines">
       <thead>
         <tr>
-          <th>Reference</th>
-          <th>Description</th>
-          <th class="num">Qty</th>
-          <th class="num">Unit price excl. VAT</th>
-          <th class="num">Total excl. VAT</th>
+          <th>{{ 'Reference' | t }}</th>
+          <th>{{ 'Description' | t }}</th>
+          <th class="num">{{ 'Qty' | t }}</th>
+          <th class="num">{{ 'Unit price excl. VAT' | t }}</th>
+          <th class="num">{{ 'Total excl. VAT' | t }}</th>
         </tr>
       </thead>
       <tbody>
@@ -81,13 +81,13 @@
 
     <div class="bottom">
       <div class="payment">
-        <h2>Payment</h2>
-        <p class="payment-status">{{ paymentLabel(o.paymentStatus) }}</p>
+        <h2>{{ 'Payment' | t }}</h2>
+        <p class="payment-status">{{ paymentLabel(o.paymentStatus) | t }}</p>
         @if (o.paymentStatus === 'PartiallyPaid') {
-          <p>Paid: {{ o.amountPaid | number: '1.3-3' }} {{ currency }}</p>
+          <p>{{ 'Paid: {amount}' | t: { amount: (o.amountPaid | number: '1.3-3') + ' ' + currency } }}</p>
         }
         @if (o.notes) {
-          <h2 class="notes-title">Notes</h2>
+          <h2 class="notes-title">{{ 'Notes' | t }}</h2>
           <p class="pre">{{ o.notes }}</p>
         }
       </div>
@@ -95,31 +95,31 @@
       <table class="totals">
         <tbody>
           <tr>
-            <th>Subtotal excl. VAT</th>
+            <th>{{ 'Subtotal excl. VAT' | t }}</th>
             <td>{{ o.subtotal | number: '1.3-3' }}</td>
           </tr>
           <tr>
-            <th>VAT {{ o.vatRate * 100 | number: '1.0-2' }}%</th>
+            <th>{{ 'VAT {rate}%' | t: { rate: (o.vatRate * 100 | number: '1.0-2') } }}</th>
             <td>{{ o.vatAmount | number: '1.3-3' }}</td>
           </tr>
           <tr class="grand">
-            <th>Total incl. VAT</th>
+            <th>{{ 'Total incl. VAT' | t }}</th>
             <td>{{ o.total | number: '1.3-3' }} {{ currency }}</td>
           </tr>
           @if (o.paymentStatus !== 'NotPaid') {
             <tr>
-              <th>Paid</th>
+              <th>{{ 'Amount paid' | t }}</th>
               <td>{{ o.amountPaid | number: '1.3-3' }}</td>
             </tr>
           }
           <tr class="due">
-            <th>Amount due</th>
+            <th>{{ 'Amount due' | t }}</th>
             <td>{{ o.amountDue | number: '1.3-3' }} {{ currency }}</td>
           </tr>
         </tbody>
       </table>
     </div>
 
-    <footer class="foot">Amounts in {{ currency }}.</footer>
+    <footer class="foot">{{ 'Amounts in {currency}.' | t: { currency } }}</footer>
   </article>
 }

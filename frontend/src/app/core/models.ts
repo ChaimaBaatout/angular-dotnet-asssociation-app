@@ -1,3 +1,5 @@
+import { Language } from './i18n';
+
 export interface CurrentUser {
   id: number;
   email: string;
@@ -7,6 +9,7 @@ export interface CurrentUser {
   profileName: string;
   permissions: string[];
   mustChangePassword: boolean;
+  language: Language;
 }
 
 export interface SessionResponse {
@@ -202,6 +205,7 @@ export interface ArticleOption {
 
 export type PaymentStatus = 'NotPaid' | 'PartiallyPaid' | 'Paid';
 
+/** Labels are in English and translated where they are shown. */
 export const PAYMENT_STATUSES: { value: PaymentStatus; label: string }[] = [
   { value: 'NotPaid', label: 'Not paid' },
   { value: 'PartiallyPaid', label: 'Partially paid' },

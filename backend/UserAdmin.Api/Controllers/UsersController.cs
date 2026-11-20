@@ -6,6 +6,7 @@ using UserAdmin.Api.Auth;
 using UserAdmin.Api.Contracts;
 using UserAdmin.Api.Data;
 using UserAdmin.Api.Domain;
+using static UserAdmin.Api.Localization.Texts;
 
 namespace UserAdmin.Api.Controllers;
 
@@ -85,8 +86,8 @@ public class UsersController(
         if (await CheckCanManageAsync(user) is { } denied) return denied;
 
         var isSelf = id == User.GetUserId();
-        if (isSelf && !request.IsActive) return Conflict("You cannot deactivate your own account.");
-        if (isSelf && request.ProfileId != user.ProfileId) return Conflict("You cannot change your own profile.");
+        if (isSelf && !request.IsActive) return Conflict(T("You cannot deactivate your own account."));
+        if (isSelf && request.ProfileId != user.ProfileId) return Conflict(T("You cannot change your own profile."));
 
         var email = NormalizeEmail(request.Email);
         if (email != user.Email && await db.Users.AnyAsync(u => u.Email == email)) return EmailTaken();
@@ -117,7 +118,7 @@ public class UsersController(
     {
         var user = await db.Users.SingleOrDefaultAsync(u => u.Id == id);
         if (user is null) return NotFound();
-        if (id == User.GetUserId()) return Conflict("Use the change password form for your own account.");
+        if (id == User.GetUserId()) return Conflict(T("Use the change password form for your own account."));
         if (await CheckCanManageAsync(user) is { } denied) return denied;
 
         var temporaryPassword = Passwords.GenerateTemporary();
@@ -136,7 +137,7 @@ public class UsersController(
     {
         var user = await db.Users.SingleOrDefaultAsync(u => u.Id == id);
         if (user is null) return NotFound();
-        if (id == User.GetUserId()) return Conflict("You cannot delete your own account.");
+        if (id == User.GetUserId()) return Conflict(T("You cannot delete your own account."));
         if (await CheckCanManageAsync(user) is { } denied) return denied;
 
         db.Users.Remove(user);
@@ -151,7 +152,7 @@ public class UsersController(
             .Select(p => p.Permission).ToListAsync();
         return User.GetPermissions().IsSupersetOf(targetPermissions)
             ? null
-            : Forbidden("This user has permissions you do not hold, so you cannot manage them.");
+            : Forbidden(T("This user has permissions you do not hold, so you cannot manage them."));
     }
 
     /// <summary>Stops someone with user admin rights handing out permissions they do not hold themselves.</summary>
@@ -161,12 +162,12 @@ public class UsersController(
             .SingleOrDefaultAsync(p => p.Id == profileId);
         if (profile is null)
         {
-            ModelState.AddModelError(nameof(SaveUserRequest.ProfileId), "This profile does not exist.");
+            ModelState.AddModelError(nameof(SaveUserRequest.ProfileId), T("This profile does not exist."));
             return ValidationProblem(ModelState);
         }
         return User.GetPermissions().IsSupersetOf(profile.Permissions.Select(p => p.Permission))
             ? null
-            : Forbidden("This profile has permissions you do not hold, so you cannot assign it.");
+            : Forbidden(T("This profile has permissions you do not hold, so you cannot assign it."));
     }
 
     private ObjectResult Forbidden(string detail) => Problem(detail: detail, statusCode: StatusCodes.Status403Forbidden);
@@ -174,7 +175,7 @@ public class UsersController(
     private ConflictObjectResult Conflict(string detail) =>
         base.Conflict(new ProblemDetails { Status = StatusCodes.Status409Conflict, Title = "Conflict", Detail = detail });
 
-    private ConflictObjectResult EmailTaken() => Conflict("A user with this email already exists.");
+    private ConflictObjectResult EmailTaken() => Conflict(T("A user with this email already exists."));
 
     private static string NormalizeEmail(string email) => email.Trim().ToLowerInvariant();
 

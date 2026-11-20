@@ -5,6 +5,7 @@ using UserAdmin.Api.Auth;
 using UserAdmin.Api.Contracts;
 using UserAdmin.Api.Data;
 using UserAdmin.Api.Domain;
+using static UserAdmin.Api.Localization.Texts;
 
 namespace UserAdmin.Api.Controllers;
 
@@ -80,8 +81,8 @@ public class SuppliersController(AppDbContext db) : ControllerBase
         if (articles > 0)
         {
             return ConflictDetail(articles == 1
-                ? "1 article uses this supplier. Change its supplier, or deactivate this supplier instead."
-                : $"{articles} articles use this supplier. Change their supplier, or deactivate this supplier instead.");
+                ? T("1 article uses this supplier. Change its supplier, or deactivate this supplier instead.")
+                : T("{0} articles use this supplier. Change their supplier, or deactivate this supplier instead.", articles));
         }
 
         db.Suppliers.Remove(supplier);
@@ -92,5 +93,5 @@ public class SuppliersController(AppDbContext db) : ControllerBase
     private ConflictObjectResult ConflictDetail(string detail) =>
         Conflict(new ProblemDetails { Status = StatusCodes.Status409Conflict, Title = "Conflict", Detail = detail });
 
-    private ConflictObjectResult NameTaken() => ConflictDetail("A supplier with this name already exists.");
+    private ConflictObjectResult NameTaken() => ConflictDetail(T("A supplier with this name already exists."));
 }

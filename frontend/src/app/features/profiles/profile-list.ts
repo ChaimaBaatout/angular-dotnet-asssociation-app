@@ -10,6 +10,7 @@ import { RouterLink } from '@angular/router';
 import { ProfilesApi } from '../../core/api';
 import { AuthService } from '../../core/auth.service';
 import { errorMessage } from '../../core/errors';
+import { I18n, TranslatePipe } from '../../core/i18n';
 import { Permissions, Profile } from '../../core/models';
 import { ConfirmDialog, ConfirmDialogData } from '../../shared/dialogs';
 
@@ -24,6 +25,7 @@ import { ConfirmDialog, ConfirmDialogData } from '../../shared/dialogs';
     MatDialogModule,
     MatSnackBarModule,
     MatProgressBarModule,
+    TranslatePipe,
   ],
   templateUrl: './profile-list.html',
   styles: `
@@ -47,6 +49,7 @@ export class ProfileList implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly i18n = inject(I18n);
 
   protected readonly columns = ['name', 'description', 'permissions', 'users', 'actions'];
   protected readonly profiles = signal<Profile[]>([]);
@@ -64,9 +67,11 @@ export class ProfileList implements OnInit {
     this.dialog
       .open<ConfirmDialog, ConfirmDialogData, boolean>(ConfirmDialog, {
         data: {
-          title: 'Delete profile?',
-          message: `The ${profile.name} profile will be permanently deleted. This cannot be undone.`,
-          confirmLabel: 'Delete',
+          title: this.i18n.t('Delete profile?'),
+          message: this.i18n.t('The {name} profile will be permanently deleted. This cannot be undone.', {
+            name: profile.name,
+          }),
+          confirmLabel: this.i18n.t('Delete'),
         },
       })
       .afterClosed()
@@ -74,10 +79,10 @@ export class ProfileList implements OnInit {
         if (!confirmed) return;
         this.api.delete(profile.id).subscribe({
           next: () => {
-            this.snackBar.open('Profile deleted.', undefined, { duration: 3000 });
+            this.snackBar.open(this.i18n.t('Profile deleted.'), undefined, { duration: 3000 });
             this.load();
           },
-          error: (error) => this.snackBar.open(errorMessage(error), undefined, { duration: 5000 }),
+          error: (error) => this.snackBar.open(this.i18n.t(errorMessage(error)), undefined, { duration: 5000 }),
         });
       });
   }

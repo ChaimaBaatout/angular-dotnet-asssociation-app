@@ -4,16 +4,19 @@ using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Localization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using UserAdmin.Api.Auth;
 using UserAdmin.Api.Data;
 using UserAdmin.Api.Domain;
 using UserAdmin.Api.Email;
+using UserAdmin.Api.Localization;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddControllers();
+builder.Services.AddControllers()
+    .AddDataAnnotationsLocalization(options => options.DataAnnotationLocalizerProvider = (_, _) => new TextLocalizer());
 builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
 builder.Services.AddHttpContextAccessor();
@@ -137,6 +140,15 @@ if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi().AllowAnonymous();
 }
+
+// Messages follow the browser's Accept-Language header, which the app sets to the user's language.
+app.UseRequestLocalization(new RequestLocalizationOptions
+{
+    DefaultRequestCulture = new RequestCulture(Languages.English),
+    SupportedCultures = Languages.All.Select(l => new System.Globalization.CultureInfo(l)).ToList(),
+    SupportedUICultures = Languages.All.Select(l => new System.Globalization.CultureInfo(l)).ToList(),
+    RequestCultureProviders = [new AcceptLanguageHeaderRequestCultureProvider()],
+});
 
 app.UseRateLimiter();
 app.UseAuthentication();

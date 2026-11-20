@@ -5,6 +5,7 @@ using UserAdmin.Api.Auth;
 using UserAdmin.Api.Contracts;
 using UserAdmin.Api.Data;
 using UserAdmin.Api.Domain;
+using static UserAdmin.Api.Localization.Texts;
 
 namespace UserAdmin.Api.Controllers;
 
@@ -118,9 +119,9 @@ public class OrdersController(AppDbContext db) : ControllerBase
     /// </summary>
     private async Task<ActionResult?> SaveAsync(Order order, SaveOrderRequest request, IReadOnlyList<OrderLine> oldLines)
     {
-        if (request.OrderDate.Year < 2000) ModelState.AddModelError(nameof(request.OrderDate), "Enter the order date.");
+        if (request.OrderDate.Year < 2000) ModelState.AddModelError(nameof(request.OrderDate), T("Enter the order date."));
         if (request.CustomerId is not null && !await db.Customers.AnyAsync(c => c.Id == request.CustomerId))
-            ModelState.AddModelError(nameof(request.CustomerId), "This customer does not exist.");
+            ModelState.AddModelError(nameof(request.CustomerId), T("This customer does not exist."));
 
         var articleIds = request.Lines.Select(l => l.ArticleId).Distinct().ToList();
         var articles = await db.Articles.AsNoTracking().Where(a => articleIds.Contains(a.Id))
@@ -130,9 +131,9 @@ public class OrdersController(AppDbContext db) : ControllerBase
         foreach (var articleId in articleIds)
         {
             if (!articles.TryGetValue(articleId, out var article))
-                ModelState.AddModelError(nameof(request.Lines), "An article on this order no longer exists.");
+                ModelState.AddModelError(nameof(request.Lines), T("An article on this order no longer exists."));
             else if (!article.IsActive && !alreadyOnOrder.Contains(articleId))
-                ModelState.AddModelError(nameof(request.Lines), $"{article.Reference} is inactive, so it cannot be added.");
+                ModelState.AddModelError(nameof(request.Lines), T("{0} is inactive, so it cannot be added.", article.Reference));
         }
         if (!ModelState.IsValid) return ValidationProblem(ModelState);
 
@@ -151,7 +152,12 @@ public class OrdersController(AppDbContext db) : ControllerBase
                 {
                     Status = StatusCodes.Status409Conflict,
                     Title = "Not enough stock",
-                    Detail = $"Only {available} of {articles[taken.Key].Reference} {(available == 1 ? "is" : "are")} in stock.",
+                    Detail = available switch
+                    {
+                        0 => T("{0} is out of stock.", articles[taken.Key].Reference),
+                        1 => T("Only 1 of {0} is in stock.", articles[taken.Key].Reference),
+                        _ => T("Only {0} of {1} are in stock.", available, articles[taken.Key].Reference),
+                    },
                 });
             }
         }
@@ -202,7 +208,7 @@ public class OrdersController(AppDbContext db) : ControllerBase
         if (status == PaymentStatus.PartiallyPaid && (amount <= 0 || amount >= order.Total))
         {
             ModelState.AddModelError(nameof(SavePaymentRequest.AmountPaid),
-                $"A partial payment must be more than 0 and less than the total of {order.Total:0.000}.");
+                T("A partial payment must be more than 0 and less than the total of {0:0.000}.", order.Total));
             return ValidationProblem(ModelState);
         }
 

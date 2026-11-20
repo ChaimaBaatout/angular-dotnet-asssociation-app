@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using UserAdmin.Api.Domain;
+using UserAdmin.Api.Localization;
 
 namespace UserAdmin.Api.Data;
 
@@ -25,6 +26,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(u => u.FirstName).HasMaxLength(100);
             e.Property(u => u.LastName).HasMaxLength(100);
             e.Property(u => u.PhoneNumber).HasMaxLength(30);
+            e.Property(u => u.Language).HasMaxLength(10).HasDefaultValue(Languages.Default);
             e.Property(u => u.PasswordHash).HasMaxLength(512);
             e.HasIndex(u => u.Email).IsUnique();
             e.HasOne(u => u.Profile).WithMany(p => p.Users).HasForeignKey(u => u.ProfileId)

@@ -5,6 +5,7 @@ using UserAdmin.Api.Auth;
 using UserAdmin.Api.Contracts;
 using UserAdmin.Api.Data;
 using UserAdmin.Api.Domain;
+using static UserAdmin.Api.Localization.Texts;
 
 namespace UserAdmin.Api.Controllers;
 
@@ -26,7 +27,8 @@ public class ProfilesController(AppDbContext db) : ControllerBase
 
     [HttpGet("permissions")]
     [Authorize(Permissions.ProfilesRead)]
-    public IReadOnlyList<PermissionInfo> PermissionCatalog() => Permissions.Catalog;
+    public IReadOnlyList<PermissionInfo> PermissionCatalog() =>
+        Permissions.Catalog.Select(p => p with { Group = T(p.Group), Label = T(p.Label) }).ToList();
 
     [HttpGet("{id:int}")]
     [Authorize(Permissions.ProfilesRead)]
@@ -64,7 +66,7 @@ public class ProfilesController(AppDbContext db) : ControllerBase
     {
         var profile = await db.Profiles.Include(p => p.Permissions).SingleOrDefaultAsync(p => p.Id == id);
         if (profile is null) return NotFound();
-        if (profile.IsSystem) return ConflictDetail("System profiles cannot be changed.");
+        if (profile.IsSystem) return ConflictDetail(T("System profiles cannot be changed."));
 
         var name = request.Name.Trim();
         var permissions = request.Permissions.Distinct().ToList();
@@ -89,11 +91,11 @@ public class ProfilesController(AppDbContext db) : ControllerBase
     {
         var profile = await db.Profiles.Include(p => p.Permissions).SingleOrDefaultAsync(p => p.Id == id);
         if (profile is null) return NotFound();
-        if (profile.IsSystem) return ConflictDetail("System profiles cannot be deleted.");
-        if (profile.IsDefault) return ConflictDetail("This profile is given to people who sign up, so it cannot be deleted.");
+        if (profile.IsSystem) return ConflictDetail(T("System profiles cannot be deleted."));
+        if (profile.IsDefault) return ConflictDetail(T("This profile is given to people who sign up, so it cannot be deleted."));
         if (CheckHeld(profile.Permissions.Select(p => p.Permission)) is { } denied) return denied;
         if (await db.Users.AnyAsync(u => u.ProfileId == id))
-            return ConflictDetail("This profile is assigned to users. Move them to another profile first.");
+            return ConflictDetail(T("This profile is assigned to users. Move them to another profile first."));
 
         db.Profiles.Remove(profile);
         await db.SaveChangesAsync();
@@ -105,7 +107,7 @@ public class ProfilesController(AppDbContext db) : ControllerBase
         var unknown = permissions.Where(p => !Permissions.All.Contains(p)).ToList();
         if (unknown.Count > 0)
         {
-            ModelState.AddModelError(nameof(SaveProfileRequest.Permissions), $"Unknown permissions: {string.Join(", ", unknown)}.");
+            ModelState.AddModelError(nameof(SaveProfileRequest.Permissions), T("Unknown permissions: {0}.", string.Join(", ", unknown)));
             return Task.FromResult<ActionResult?>(ValidationProblem(ModelState));
         }
         return Task.FromResult(CheckHeld(permissions));
@@ -115,12 +117,12 @@ public class ProfilesController(AppDbContext db) : ControllerBase
     private ActionResult? CheckHeld(IEnumerable<string> permissions) =>
         User.GetPermissions().IsSupersetOf(permissions)
             ? null
-            : Problem(detail: "You can only manage permissions you hold yourself.", statusCode: StatusCodes.Status403Forbidden);
+            : Problem(detail: T("You can only manage permissions you hold yourself."), statusCode: StatusCodes.Status403Forbidden);
 
     private ConflictObjectResult ConflictDetail(string detail) =>
         Conflict(new ProblemDetails { Status = StatusCodes.Status409Conflict, Title = "Conflict", Detail = detail });
 
-    private ConflictObjectResult NameTaken() => ConflictDetail("A profile with this name already exists.");
+    private ConflictObjectResult NameTaken() => ConflictDetail(T("A profile with this name already exists."));
 
     private static string? NormalizeDescription(string? description) =>
         string.IsNullOrWhiteSpace(description) ? null : description.Trim();

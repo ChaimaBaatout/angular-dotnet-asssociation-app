@@ -10,6 +10,7 @@ import { Router, RouterLink } from '@angular/router';
 import { ProfilesApi } from '../../core/api';
 import { AuthService } from '../../core/auth.service';
 import { applyServerErrors, errorMessage } from '../../core/errors';
+import { I18n, TranslatePipe } from '../../core/i18n';
 import { PermissionInfo, Permissions, Profile } from '../../core/models';
 
 @Component({
@@ -23,6 +24,7 @@ import { PermissionInfo, Permissions, Profile } from '../../core/models';
     MatButtonModule,
     MatIconModule,
     MatSnackBarModule,
+    TranslatePipe,
   ],
   templateUrl: './profile-form.html',
   styles: `
@@ -56,6 +58,7 @@ export class ProfileForm implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly i18n = inject(I18n);
 
   /** Route parameter; absent when creating a profile. */
   readonly id = input<string>();
@@ -131,7 +134,7 @@ export class ProfileForm implements OnInit {
     this.error.set(null);
     (existing ? this.api.update(existing.id, request) : this.api.create(request)).subscribe({
       next: () => {
-        this.snackBar.open('Profile saved.', undefined, { duration: 3000 });
+        this.snackBar.open(this.i18n.t('Profile saved.'), undefined, { duration: 3000 });
         void this.router.navigateByUrl('/admin/profiles');
       },
       error: (error) => {

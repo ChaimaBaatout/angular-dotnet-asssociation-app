@@ -10,10 +10,10 @@
       <mat-icon>shield_person</mat-icon>
       <span>Admin Portal</span>
     </div>
-    <mat-nav-list aria-label="Main">
+    <mat-nav-list [attr.aria-label]="'Main' | t">
       @for (section of navSections(); track section.title) {
         @if (section.title) {
-          <h3 matSubheader class="nav-section">{{ section.title }}</h3>
+          <h3 matSubheader class="nav-section">{{ section.title | t }}</h3>
         }
         @for (item of section.items; track item.link) {
           <a
@@ -26,7 +26,7 @@
             (click)="isCompact() && drawer.close()"
           >
             <mat-icon matListItemIcon>{{ item.icon }}</mat-icon>
-            <span matListItemTitle>{{ item.label }}</span>
+            <span matListItemTitle>{{ item.label | t }}</span>
           </a>
         }
       }
@@ -36,25 +36,42 @@
   <mat-sidenav-content>
     <mat-toolbar class="shell-toolbar">
       @if (isCompact()) {
-        <button matIconButton aria-label="Open navigation" (click)="drawer.open()">
+        <button matIconButton [attr.aria-label]="'Open navigation' | t" (click)="drawer.open()">
           <mat-icon>menu</mat-icon>
         </button>
         <span class="toolbar-title">Admin Portal</span>
       }
       <span class="spacer"></span>
-      <button matButton class="user-button" [matMenuTriggerFor]="userMenu" aria-label="Account menu">
+      <button matButton class="user-button" [matMenuTriggerFor]="userMenu" [attr.aria-label]="'Account menu' | t">
         <mat-icon>account_circle</mat-icon>
         <span class="user-name">{{ auth.displayName() }}</span>
       </button>
       <mat-menu #userMenu="matMenu" xPosition="before">
         <a mat-menu-item routerLink="/account">
           <mat-icon>manage_accounts</mat-icon>
-          <span>My account</span>
+          <span>{{ 'My account' | t }}</span>
         </a>
+        <button mat-menu-item [matMenuTriggerFor]="languageMenu">
+          <mat-icon>translate</mat-icon>
+          <span>{{ 'Language' | t }}</span>
+        </button>
         <button mat-menu-item (click)="auth.logout()">
           <mat-icon>logout</mat-icon>
-          <span>Sign out</span>
+          <span>{{ 'Sign out' | t }}</span>
         </button>
+      </mat-menu>
+      <mat-menu #languageMenu="matMenu">
+        @for (language of languages; track language.value) {
+          <button
+            mat-menu-item
+            [attr.lang]="language.value"
+            [attr.aria-current]="language.value === i18n.language() ? 'true' : null"
+            (click)="setLanguage(language.value)"
+          >
+            <mat-icon>{{ language.value === i18n.language() ? 'check' : '' }}</mat-icon>
+            <span>{{ language.label }}</span>
+          </button>
+        }
       </mat-menu>
     </mat-toolbar>
 

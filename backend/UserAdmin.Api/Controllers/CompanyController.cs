@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using UserAdmin.Api.Auth;
 using UserAdmin.Api.Contracts;
+using static UserAdmin.Api.Localization.Texts;
 
 namespace UserAdmin.Api.Controllers;
 
@@ -16,7 +17,7 @@ public class CompanyController(IConfiguration configuration) : ControllerBase
     {
         var company = configuration.GetSection("Company");
         return new CompanyDto(
-            Input.Optional(company["Name"]) ?? "Your company",
+            Input.Optional(company["Name"]) ?? T("Your company"),
             Input.Optional(company["Address"]),
             Input.Optional(company["Phone"]),
             Input.Optional(company["Email"]),

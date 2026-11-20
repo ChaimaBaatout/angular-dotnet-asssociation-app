@@ -5,6 +5,7 @@ using UserAdmin.Api.Auth;
 using UserAdmin.Api.Contracts;
 using UserAdmin.Api.Data;
 using UserAdmin.Api.Domain;
+using static UserAdmin.Api.Localization.Texts;
 
 namespace UserAdmin.Api.Controllers;
 
@@ -80,8 +81,8 @@ public class CustomersController(AppDbContext db) : ControllerBase
         if (orders > 0)
         {
             return ConflictDetail(orders == 1
-                ? "1 order belongs to this customer. Deactivate the customer instead."
-                : $"{orders} orders belong to this customer. Deactivate the customer instead.");
+                ? T("1 order belongs to this customer. Deactivate the customer instead.")
+                : T("{0} orders belong to this customer. Deactivate the customer instead.", orders));
         }
 
         db.Customers.Remove(customer);
@@ -92,5 +93,5 @@ public class CustomersController(AppDbContext db) : ControllerBase
     private ConflictObjectResult ConflictDetail(string detail) =>
         Conflict(new ProblemDetails { Status = StatusCodes.Status409Conflict, Title = "Conflict", Detail = detail });
 
-    private ConflictObjectResult NameTaken() => ConflictDetail("A customer with this name already exists.");
+    private ConflictObjectResult NameTaken() => ConflictDetail(T("A customer with this name already exists."));
 }

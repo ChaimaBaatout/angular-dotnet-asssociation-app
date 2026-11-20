@@ -6,10 +6,20 @@ import { MatInputModule } from '@angular/material/input';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
 import { applyServerErrors } from '../../core/errors';
+import { TranslatePipe } from '../../core/i18n';
+import { LanguageSwitch } from '../../shared/language-switch';
 
 @Component({
   selector: 'app-register',
-  imports: [ReactiveFormsModule, RouterLink, MatFormFieldModule, MatInputModule, MatButtonModule],
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    MatFormFieldModule,
+    MatInputModule,
+    MatButtonModule,
+    TranslatePipe,
+    LanguageSwitch,
+  ],
   templateUrl: './register.html',
 })
 export class Register {

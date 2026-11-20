@@ -9,6 +9,7 @@ import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import QRCode from 'qrcode';
 import { QrCodeApi } from '../../core/api';
 import { applyServerErrors, errorMessage } from '../../core/errors';
+import { I18n, TranslatePipe } from '../../core/i18n';
 import { qrSignInUrl } from '../../core/link-token';
 import { QrCodeStatus } from '../../core/models';
 import { ConfirmDialog, ConfirmDialogData } from '../../shared/dialogs';
@@ -23,6 +24,7 @@ import { ConfirmDialog, ConfirmDialogData } from '../../shared/dialogs';
     MatButtonModule,
     MatDialogModule,
     MatSnackBarModule,
+    TranslatePipe,
   ],
   templateUrl: './qr-sign-in.html',
   styles: `
@@ -41,6 +43,7 @@ export class QrSignIn implements OnInit {
   private readonly api = inject(QrCodeApi);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly i18n = inject(I18n);
   private readonly formDirective = viewChild(FormGroupDirective);
 
   protected readonly form = inject(FormBuilder).nonNullable.group({
@@ -91,9 +94,9 @@ export class QrSignIn implements OnInit {
     this.dialog
       .open<ConfirmDialog, ConfirmDialogData, boolean>(ConfirmDialog, {
         data: {
-          title: 'Turn off QR sign-in?',
-          message: 'Your current QR code will stop working straight away.',
-          confirmLabel: 'Turn off',
+          title: this.i18n.t('Turn off QR sign-in?'),
+          message: this.i18n.t('Your current QR code will stop working straight away.'),
+          confirmLabel: this.i18n.t('Turn off'),
         },
       })
       .afterClosed()
@@ -103,7 +106,7 @@ export class QrSignIn implements OnInit {
           next: () => {
             this.image.set(null);
             this.status.set({ enabled: false, expiresAt: null });
-            this.snackBar.open('QR sign-in was turned off.', undefined, { duration: 3000 });
+            this.snackBar.open(this.i18n.t('QR sign-in was turned off.'), undefined, { duration: 3000 });
           },
           error: (error) => this.error.set(errorMessage(error)),
         });

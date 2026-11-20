@@ -18,6 +18,7 @@ import { catchError, debounceTime, EMPTY, Subject, switchMap, tap } from 'rxjs';
 import { ArticlesApi, ContactsApi } from '../../core/api';
 import { AuthService } from '../../core/auth.service';
 import { errorMessage } from '../../core/errors';
+import { I18n, TranslatePipe } from '../../core/i18n';
 import { Article, ContactOption, CURRENCY, Permissions } from '../../core/models';
 import { ConfirmDialog, ConfirmDialogData } from '../../shared/dialogs';
 
@@ -38,6 +39,7 @@ import { ConfirmDialog, ConfirmDialogData } from '../../shared/dialogs';
     MatDialogModule,
     MatSnackBarModule,
     MatProgressBarModule,
+    TranslatePipe,
   ],
   templateUrl: './article-list.html',
   styles: `
@@ -72,6 +74,7 @@ export class ArticleList implements OnInit {
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
   private readonly auth = inject(AuthService);
+  private readonly i18n = inject(I18n);
 
   /** Query parameter, so other pages can link straight to the articles running low. */
   readonly lowStock = input<string>();
@@ -143,9 +146,12 @@ export class ArticleList implements OnInit {
 
   protected delete(article: Article): void {
     const data: ConfirmDialogData = {
-      title: 'Delete article?',
-      message: `${article.reference} – ${article.name} will be permanently deleted. This cannot be undone. To keep it in the catalogue, deactivate it instead.`,
-      confirmLabel: 'Delete',
+      title: this.i18n.t('Delete article?'),
+      message: this.i18n.t(
+        '{name} will be permanently deleted. This cannot be undone. To keep it in the catalogue, deactivate it instead.',
+        { name: `${article.reference} – ${article.name}` },
+      ),
+      confirmLabel: this.i18n.t('Delete'),
     };
     this.dialog
       .open<ConfirmDialog, ConfirmDialogData, boolean>(ConfirmDialog, { data })
@@ -154,11 +160,11 @@ export class ArticleList implements OnInit {
         if (!confirmed) return;
         this.api.delete(article.id).subscribe({
           next: () => {
-            this.notify(`${article.reference} was deleted.`);
+            this.notify(this.i18n.t('{name} was deleted.', { name: article.reference }));
             if (this.articles().length === 1 && this.page() > 0) this.page.update((p) => p - 1);
             this.reload$.next();
           },
-          error: (error) => this.notify(errorMessage(error)),
+          error: (error) => this.notify(this.i18n.t(errorMessage(error))),
         });
       });
   }

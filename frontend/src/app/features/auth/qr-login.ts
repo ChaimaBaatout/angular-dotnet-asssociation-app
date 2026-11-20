@@ -1,24 +1,25 @@
 import { Location } from '@angular/common';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
 import { errorMessage } from '../../core/errors';
+import { TranslatePipe } from '../../core/i18n';
 import { tokenFromFragment } from '../../core/link-token';
 
 /** Where a phone lands after scanning an account's QR code with its camera. */
 @Component({
   selector: 'app-qr-login',
-  imports: [RouterLink, MatButtonModule],
+  imports: [RouterLink, MatButtonModule, TranslatePipe],
   template: `
     <div class="auth-page">
       <main class="auth-card">
         @if (error(); as message) {
-          <h1>Could not sign in</h1>
-          <p class="form-error" role="alert">{{ message }}</p>
-          <a matButton="filled" class="full-width" routerLink="/login">Go to sign in</a>
+          <h1>{{ 'Could not sign in' | t }}</h1>
+          <p class="form-error" role="alert">{{ message | t }}</p>
+          <a matButton="filled" class="full-width" routerLink="/login">{{ 'Go to sign in' | t }}</a>
         } @else {
-          <h1>Signing in…</h1>
+          <h1>{{ 'Signing in…' | t }}</h1>
         }
       </main>
     </div>
@@ -26,7 +27,6 @@ import { tokenFromFragment } from '../../core/link-token';
 })
 export class QrLogin implements OnInit {
   private readonly auth = inject(AuthService);
-  private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly location = inject(Location);
 
@@ -41,7 +41,7 @@ export class QrLogin implements OnInit {
       return;
     }
     this.auth.qrLogin(token).subscribe({
-      next: () => void this.router.navigateByUrl('/'),
+      next: () => this.auth.enter('/'),
       error: (error) => this.error.set(errorMessage(error)),
     });
   }

@@ -14,6 +14,7 @@ import { Router, RouterLink } from '@angular/router';
 import { ArticlesApi, ContactsApi } from '../../core/api';
 import { AuthService } from '../../core/auth.service';
 import { applyServerErrors, errorMessage } from '../../core/errors';
+import { I18n, TranslatePipe } from '../../core/i18n';
 import { Article, ContactOption, CURRENCY, Permissions, SaveArticleRequest } from '../../core/models';
 
 const PRICE = [Validators.required, Validators.min(0), Validators.max(1_000_000_000), Validators.pattern(/^\d+(\.\d{1,3})?$/)];
@@ -33,6 +34,7 @@ const COUNT = [Validators.required, Validators.min(0), Validators.max(1_000_000_
     MatButtonModule,
     MatIconModule,
     MatSnackBarModule,
+    TranslatePipe,
   ],
   templateUrl: './article-form.html',
 })
@@ -42,6 +44,7 @@ export class ArticleForm implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly i18n = inject(I18n);
 
   /** Route parameter; absent when creating. */
   readonly id = input<string>();
@@ -128,7 +131,7 @@ export class ArticleForm implements OnInit {
     const save = existing ? this.api.update(existing.id, request) : this.api.create(request);
     save.subscribe({
       next: (saved) => {
-        this.snackBar.open(`${saved.reference} was saved.`, undefined, { duration: 3000 });
+        this.snackBar.open(this.i18n.t('{name} was saved.', { name: saved.reference }), undefined, { duration: 3000 });
         void this.router.navigateByUrl('/articles');
       },
       error: (error) => {

@@ -3,7 +3,10 @@ import { authGuard, guestGuard, mustChangePasswordGuard, permissionGuard } from 
 import { Permissions } from './core/models';
 import { CONTACT_KINDS, ContactKind } from './features/contacts/contact-kinds';
 
-/** Suppliers and customers share their pages; the kind in the route data tells them which one to show. */
+/**
+ * Suppliers and customers share their pages; the kind in the route data tells them which one to show.
+ * Titles are in English; the title strategy translates them.
+ */
 function contactRoutes(kind: ContactKind): Route[] {
   const info = CONTACT_KINDS[kind];
   const list = () => import('./features/contacts/contact-list').then((m) => m.ContactList);
@@ -13,14 +16,14 @@ function contactRoutes(kind: ContactKind): Route[] {
     {
       path: `${kind}/new`,
       canActivate: [permissionGuard(info.write)],
-      title: `New ${info.singular}`,
+      title: info.newTitle,
       data: { kind },
       loadComponent: form,
     },
     {
       path: `${kind}/:id`,
       canActivate: [permissionGuard(info.read)],
-      title: `${info.plural} details`,
+      title: info.detailsTitle,
       data: { kind },
       loadComponent: form,
     },

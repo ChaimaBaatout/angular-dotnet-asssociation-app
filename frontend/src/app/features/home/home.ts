@@ -4,38 +4,41 @@ import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { ArticlesApi } from '../../core/api';
 import { AuthService } from '../../core/auth.service';
+import { TranslatePipe } from '../../core/i18n';
 import { ArticleStats, CURRENCY, Permissions } from '../../core/models';
 
 @Component({
   selector: 'app-home',
-  imports: [DecimalPipe, RouterLink, MatIconModule],
+  imports: [DecimalPipe, RouterLink, MatIconModule, TranslatePipe],
   template: `
     <header class="page-header">
-      <h1>Welcome, {{ auth.user()?.firstName }}</h1>
+      <h1>{{ 'Welcome, {name}' | t: { name: auth.user()?.firstName } }}</h1>
     </header>
 
     @if (stats(); as s) {
-      <section class="stats" aria-label="Stock">
+      <section class="stats" [attr.aria-label]="'Stock' | t">
         <a class="stat panel" routerLink="/articles">
           <mat-icon>inventory_2</mat-icon>
           <span class="value">{{ s.total | number }}</span>
-          <span class="label">Active articles</span>
+          <span class="label">{{ 'Active articles' | t }}</span>
         </a>
         <a class="stat panel" routerLink="/articles" [queryParams]="{ lowStock: true }" [class.alert]="s.lowStock > 0">
           <mat-icon>warning</mat-icon>
           <span class="value">{{ s.lowStock | number }}</span>
-          <span class="label">Low or out of stock{{ s.outOfStock ? ' (' + s.outOfStock + ' out)' : '' }}</span>
+          <span class="label">
+            {{ (s.outOfStock ? 'Low or out of stock ({count} out)' : 'Low or out of stock') | t: { count: s.outOfStock } }}
+          </span>
         </a>
         <div class="stat panel">
           <mat-icon>payments</mat-icon>
           <span class="value">{{ s.stockValue | number: '1.3-3' }} {{ currency }}</span>
-          <span class="label">Stock value at purchase price</span>
+          <span class="label">{{ 'Stock value at purchase price' | t }}</span>
         </div>
       </section>
     }
 
     <section class="panel">
-      <p>You are signed in with the <strong>{{ auth.user()?.profileName }}</strong> profile.</p>
+      <p>{{ 'You are signed in with the {profile} profile.' | t: { profile: auth.user()?.profileName } }}</p>
     </section>
   `,
   styles: `

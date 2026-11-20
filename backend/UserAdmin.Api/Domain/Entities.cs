@@ -9,6 +9,10 @@ public class User
     public required string FirstName { get; set; }
     public required string LastName { get; set; }
     public string? PhoneNumber { get; set; }
+
+    /// <summary>The language the app and the account's emails use, from <see cref="Localization.Languages"/>.</summary>
+    public string Language { get; set; } = Localization.Languages.Default;
+
     public string PasswordHash { get; set; } = "";
 
     /// <summary>Changing this invalidates every access token already issued to the user.</summary>

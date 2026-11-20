@@ -7,6 +7,7 @@ import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { OrdersApi } from '../../core/api';
 import { errorMessage } from '../../core/errors';
+import { TranslatePipe } from '../../core/i18n';
 import { Company, CURRENCY, Order, orderNumber, paymentLabel } from '../../core/models';
 
 /**
@@ -15,7 +16,7 @@ import { Company, CURRENCY, Order, orderNumber, paymentLabel } from '../../core/
  */
 @Component({
   selector: 'app-order-print',
-  imports: [DatePipe, DecimalPipe, RouterLink, MatButtonModule, MatIconModule],
+  imports: [DatePipe, DecimalPipe, RouterLink, MatButtonModule, MatIconModule, TranslatePipe],
   templateUrl: './order-print.html',
   styleUrl: './order-print.scss',
 })

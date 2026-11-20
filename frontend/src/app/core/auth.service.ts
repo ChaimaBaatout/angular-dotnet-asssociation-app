@@ -1,7 +1,8 @@
 import { HttpClient } from '@angular/common/http';
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { catchError, finalize, firstValueFrom, Observable, of, shareReplay, tap } from 'rxjs';
+import { catchError, finalize, firstValueFrom, map, Observable, of, shareReplay, tap } from 'rxjs';
+import { I18n, Language } from './i18n';
 import { CurrentUser, RegisterRequest, SessionResponse } from './models';
 
 /**
@@ -12,6 +13,7 @@ import { CurrentUser, RegisterRequest, SessionResponse } from './models';
 export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
+  private readonly i18n = inject(I18n);
 
   private readonly token = signal<string | null>(null);
   private readonly currentUser = signal<CurrentUser | null>(null);
@@ -62,8 +64,36 @@ export class AuthService {
     return this.refreshInFlight;
   }
 
+  /** Runs before the app first renders, so the account's language can be applied without a reload. */
   restoreSession(): Promise<unknown> {
-    return firstValueFrom(this.refresh().pipe(catchError(() => of(null))));
+    return firstValueFrom(
+      this.refresh().pipe(
+        tap((session) => this.i18n.use(session.user.language)),
+        catchError(() => of(null)),
+      ),
+    );
+  }
+
+  /**
+   * Opens the app after signing in. If the account uses another language than the sign-in page, the page is reloaded
+   * so that everything switches to it.
+   */
+  enter(url: string): void {
+    const user = this.currentUser();
+    if (!user || !this.i18n.use(user.language)) {
+      void this.router.navigateByUrl(url);
+      return;
+    }
+    // The URL can come from a query parameter, so a full page load must stay on this site.
+    location.assign(/^\/(?![/\\])/.test(url) ? url : '/');
+  }
+
+  /** Saves the language to the account when signed in, then reloads the page in it. */
+  setLanguage(language: Language): Observable<void> {
+    const saved = this.currentUser()
+      ? this.http.put<CurrentUser>('/api/me/language', { language }).pipe(map(() => undefined))
+      : of(undefined);
+    return saved.pipe(tap(() => this.i18n.switchTo(language)));
   }
 
   logout(): void {

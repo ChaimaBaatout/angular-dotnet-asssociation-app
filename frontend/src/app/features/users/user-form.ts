@@ -13,6 +13,7 @@ import { Router, RouterLink } from '@angular/router';
 import { ProfilesApi, UsersApi } from '../../core/api';
 import { AuthService } from '../../core/auth.service';
 import { applyServerErrors, errorMessage } from '../../core/errors';
+import { I18n, TranslatePipe } from '../../core/i18n';
 import { Permissions, ProfileOption, SaveUserRequest, User } from '../../core/models';
 import { TemporaryPasswordDialog } from '../../shared/dialogs';
 
@@ -30,6 +31,7 @@ import { TemporaryPasswordDialog } from '../../shared/dialogs';
     MatIconModule,
     MatDialogModule,
     MatSnackBarModule,
+    TranslatePipe,
   ],
   templateUrl: './user-form.html',
 })
@@ -40,6 +42,7 @@ export class UserForm implements OnInit {
   private readonly router = inject(Router);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly i18n = inject(I18n);
 
   /** Route parameter; absent when creating a user. */
   readonly id = input<string>();
@@ -103,7 +106,7 @@ export class UserForm implements OnInit {
     if (existing) {
       this.api.update(existing.id, request).subscribe({
         next: () => {
-          this.snackBar.open('User saved.', undefined, { duration: 3000 });
+          this.snackBar.open(this.i18n.t('User saved.'), undefined, { duration: 3000 });
           this.backToList();
         },
         error: (error) => this.showError(error),

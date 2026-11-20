@@ -17,6 +17,7 @@ import { catchError, debounceTime, EMPTY, Subject, switchMap, tap } from 'rxjs';
 import { ContactsApi } from '../../core/api';
 import { AuthService } from '../../core/auth.service';
 import { errorMessage } from '../../core/errors';
+import { I18n, TranslatePipe } from '../../core/i18n';
 import { Contact } from '../../core/models';
 import { ConfirmDialog, ConfirmDialogData } from '../../shared/dialogs';
 import { CONTACT_KINDS, ContactKind } from './contact-kinds';
@@ -38,6 +39,7 @@ import { CONTACT_KINDS, ContactKind } from './contact-kinds';
     MatDialogModule,
     MatSnackBarModule,
     MatProgressBarModule,
+    TranslatePipe,
   ],
   templateUrl: './contact-list.html',
   styles: `
@@ -60,6 +62,7 @@ export class ContactList implements OnInit {
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
   private readonly auth = inject(AuthService);
+  private readonly i18n = inject(I18n);
 
   /** Route data. */
   readonly kind = input.required<ContactKind>();
@@ -123,9 +126,12 @@ export class ContactList implements OnInit {
 
   protected delete(contact: Contact): void {
     const data: ConfirmDialogData = {
-      title: `Delete ${this.info().singular}?`,
-      message: `${contact.name} will be permanently deleted. This cannot be undone. To keep their details, deactivate them instead.`,
-      confirmLabel: 'Delete',
+      title: this.i18n.t(this.info().deleteTitle),
+      message: this.i18n.t(
+        '{name} will be permanently deleted. This cannot be undone. To keep their details, deactivate them instead.',
+        { name: contact.name },
+      ),
+      confirmLabel: this.i18n.t('Delete'),
     };
     this.dialog
       .open<ConfirmDialog, ConfirmDialogData, boolean>(ConfirmDialog, { data })
@@ -134,11 +140,11 @@ export class ContactList implements OnInit {
         if (!confirmed) return;
         this.api.delete(this.kind(), contact.id).subscribe({
           next: () => {
-            this.notify(`${contact.name} was deleted.`);
+            this.notify(this.i18n.t('{name} was deleted.', { name: contact.name }));
             if (this.contacts().length === 1 && this.page() > 0) this.page.update((p) => p - 1);
             this.reload$.next();
           },
-          error: (error) => this.notify(errorMessage(error)),
+          error: (error) => this.notify(this.i18n.t(errorMessage(error))),
         });
       });
   }
