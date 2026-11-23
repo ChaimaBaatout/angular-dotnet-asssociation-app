@@ -19,6 +19,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<OrderLine> OrderLines => Set<OrderLine>();
     public DbSet<Purchase> Purchases => Set<Purchase>();
     public DbSet<PurchaseLine> PurchaseLines => Set<PurchaseLine>();
+    public DbSet<StockCount> StockCounts => Set<StockCount>();
+    public DbSet<StockCountLine> StockCountLines => Set<StockCountLine>();
 
     protected override void OnModelCreating(ModelBuilder model)
     {
@@ -68,6 +70,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
                 .OnDelete(DeleteBehavior.Cascade);
         });
 
+        ConfigureStockCounts(model);
         model.Entity<Supplier>(ConfigureContact);
         model.Entity<Customer>(ConfigureContact);
 
@@ -139,6 +142,31 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
                 .OnDelete(DeleteBehavior.Cascade);
             e.HasOne<Article>().WithMany().HasForeignKey(l => l.ArticleId)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+    }
+
+    private static void ConfigureStockCounts(ModelBuilder model)
+    {
+        model.Entity<StockCount>(e =>
+        {
+            e.Property(c => c.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(c => c.Notes).HasMaxLength(1000);
+            e.Property(c => c.ValidatedBy).HasMaxLength(201);
+            e.HasIndex(c => c.Year).IsUnique();
+        });
+
+        model.Entity<StockCountLine>(e =>
+        {
+            e.Property(l => l.Reference).HasMaxLength(50);
+            e.Property(l => l.Name).HasMaxLength(200);
+            e.Property(l => l.Category).HasMaxLength(100);
+            e.Property(l => l.Location).HasMaxLength(50);
+            e.Property(l => l.UnitCost).HasPrecision(18, 3);
+            e.Property(l => l.CountedBy).HasMaxLength(201);
+            e.HasOne<StockCount>().WithMany(c => c.Lines).HasForeignKey(l => l.StockCountId)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Article>().WithMany().HasForeignKey(l => l.ArticleId)
+                .OnDelete(DeleteBehavior.SetNull);
         });
     }
 

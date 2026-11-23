@@ -261,3 +261,63 @@ public class PurchaseLine
     /// <summary>Cost before tax. The latest purchase of an article sets the article's purchase price.</summary>
     public decimal UnitPrice { get; set; }
 }
+
+[JsonConverter(typeof(JsonStringEnumConverter<StockCountStatus>))]
+public enum StockCountStatus
+{
+    InProgress,
+
+    /// <summary>The counts have been applied to stock. Nothing can change after this.</summary>
+    Validated,
+}
+
+/// <summary>
+/// The yearly physical stock count. It lists the articles when it is started; people enter what they count, and
+/// validating it corrects stock by each difference.
+/// </summary>
+public class StockCount
+{
+    public int Id { get; set; }
+
+    /// <summary>One inventory per year.</summary>
+    public int Year { get; set; }
+
+    public StockCountStatus Status { get; set; }
+    public string? Notes { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset? ValidatedAt { get; set; }
+
+    /// <summary>The name of the person who validated it, kept as text so it survives the account.</summary>
+    public string? ValidatedBy { get; set; }
+
+    public List<StockCountLine> Lines { get; set; } = [];
+}
+
+public class StockCountLine
+{
+    public int Id { get; set; }
+    public int StockCountId { get; set; }
+
+    /// <summary>Empty once the article is deleted; the line keeps its reference and name.</summary>
+    public int? ArticleId { get; set; }
+
+    public required string Reference { get; set; }
+    public required string Name { get; set; }
+    public string? Category { get; set; }
+    public string? Location { get; set; }
+
+    /// <summary>
+    /// Stock on record: when the inventory started, then again when the line is counted. Validating adds
+    /// counted minus expected, so sales and purchases made after counting are kept.
+    /// </summary>
+    public int ExpectedQuantity { get; set; }
+
+    /// <summary>Empty until counted. Uncounted lines leave stock as it is.</summary>
+    public int? CountedQuantity { get; set; }
+
+    /// <summary>The purchase price when the inventory started, to value the stock and the differences.</summary>
+    public decimal UnitCost { get; set; }
+
+    public DateTimeOffset? CountedAt { get; set; }
+    public string? CountedBy { get; set; }
+}

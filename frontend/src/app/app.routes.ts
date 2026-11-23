@@ -131,6 +131,24 @@ export const routes: Routes = [
         loadComponent: () => import('./features/purchases/purchase-form').then((m) => m.PurchaseForm),
       },
       {
+        path: 'inventories',
+        canActivate: [permissionGuard(Permissions.inventoryRead)],
+        title: 'Inventory',
+        loadComponent: () => import('./features/inventory/inventory-list').then((m) => m.InventoryList),
+      },
+      {
+        path: 'inventories/:id',
+        canActivate: [permissionGuard(Permissions.inventoryRead)],
+        title: 'Inventory count',
+        loadComponent: () => import('./features/inventory/inventory-count').then((m) => m.InventoryCount),
+      },
+      {
+        path: 'supply',
+        canActivate: [permissionGuard(Permissions.supplyDashboard)],
+        title: 'Supply dashboard',
+        loadComponent: () => import('./features/supply/supply-dashboard').then((m) => m.SupplyDashboardPage),
+      },
+      {
         path: 'articles',
         canActivate: [permissionGuard(Permissions.articlesRead)],
         title: 'Articles',

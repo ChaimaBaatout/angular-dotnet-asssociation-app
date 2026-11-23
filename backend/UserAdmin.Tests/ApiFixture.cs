@@ -83,6 +83,13 @@ public class ApiFixture : IAsyncLifetime
         return client;
     }
 
+    /// <summary>For setting up what the API cannot, such as articles created long ago.</summary>
+    public async Task WithDbAsync(Func<AppDbContext, Task> action)
+    {
+        using var scope = _factory.Services.CreateScope();
+        await action(scope.ServiceProvider.GetRequiredService<AppDbContext>());
+    }
+
     public async Task DisposeAsync()
     {
         using (var scope = _factory.Services.CreateScope())

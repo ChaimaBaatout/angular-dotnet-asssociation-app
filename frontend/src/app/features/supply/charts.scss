@@ -1,0 +1,278 @@
+/* Dark steps of the categorical palette, validated against the panel surface. */
+:host {
+  --series-purchases: #3987e5;
+  --series-sales: #d95926;
+  display: block;
+}
+
+.chart-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--mat-sys-on-surface-variant);
+
+  li {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+}
+
+.swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+
+  &.purchases {
+    background: var(--series-purchases);
+  }
+
+  &.sales {
+    background: var(--series-sales);
+  }
+}
+
+/* Axis labels in the first column, the plot beside them, month names underneath. */
+.plot {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: 220px auto;
+  column-gap: 8px;
+}
+
+.axis {
+  position: relative;
+  min-width: 36px;
+}
+
+.tick {
+  position: absolute;
+  right: 0;
+  transform: translateY(50%);
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+  white-space: nowrap;
+}
+
+.area {
+  position: relative;
+}
+
+.grid {
+  position: absolute;
+  right: 0;
+  left: 0;
+  border-top: 1px solid var(--mat-sys-outline-variant);
+  opacity: 0.5;
+
+  &.base {
+    opacity: 1;
+  }
+}
+
+.groups {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+}
+
+/* The whole month column is the hover target, wider than its bars. */
+.group {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2px;
+  padding: 0 12%;
+  border-radius: 6px;
+  outline: none;
+
+  &.active,
+  &:focus-visible {
+    background: color-mix(in srgb, var(--mat-sys-on-surface) 6%, transparent);
+  }
+
+  &:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--mat-sys-primary);
+  }
+}
+
+.bar {
+  flex: 1 1 0;
+  max-width: 22px;
+  min-height: 0;
+  border-radius: 4px 4px 0 0;
+
+  &.purchases {
+    background: var(--series-purchases);
+  }
+
+  &.sales {
+    background: var(--series-sales);
+  }
+}
+
+.tooltip {
+  position: absolute;
+  bottom: calc(100% - 40px);
+  left: 50%;
+  z-index: 2;
+  display: grid;
+  gap: 4px;
+  min-width: 190px;
+  padding: 8px 10px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 8px;
+  background: var(--mat-sys-surface-container-highest);
+  color: var(--mat-sys-on-surface);
+  font: var(--mat-sys-body-small);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 35%);
+  pointer-events: none;
+
+  &.left {
+    right: 50%;
+    left: auto;
+  }
+
+  span {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  b {
+    margin-left: auto;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .swatch {
+    width: 10px;
+    height: 10px;
+  }
+}
+
+.months {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  padding-top: 6px;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+  text-align: center;
+
+  span {
+    overflow: hidden;
+    text-overflow: clip;
+    white-space: nowrap;
+  }
+}
+
+.figures {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+
+  th,
+  td {
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--mat-sys-outline-variant);
+    text-align: right;
+  }
+
+  th:first-child {
+    text-align: left;
+  }
+
+  thead th {
+    color: var(--mat-sys-on-surface-variant);
+    font: var(--mat-sys-label-medium);
+  }
+}
+
+.none {
+  margin: 8px 0 0;
+}
+
+.bar-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(60px, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+  }
+}
+
+.name {
+  overflow-wrap: anywhere;
+}
+
+.track {
+  height: 12px;
+}
+
+.fill {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+  border-radius: 0 4px 4px 0;
+  background: var(--series-purchases);
+}
+
+.amount {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.share {
+  display: inline-block;
+  min-width: 3.5em;
+}
+
+@media (max-width: 599.98px) {
+  .plot {
+    grid-template-rows: 180px auto;
+  }
+
+  .group {
+    padding: 0 6%;
+  }
+
+  /* One letter per month keeps the labels from colliding. */
+  .months span {
+    font-size: 0;
+
+    &::first-letter {
+      font-size: 0.75rem;
+    }
+  }
+
+  .bar-list li {
+    grid-template-columns: minmax(0, 1fr) auto;
+
+    .track {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
+  }
+}

@@ -25,3 +25,10 @@ export function applyServerErrors(form: FormGroup, error: unknown): string | nul
   }
   return unmatched.length ? unmatched.join(' ') : null;
 }
+
+/** The API's message for a request with no form to attach validation errors to. */
+export function serverErrorText(error: unknown): string {
+  const fieldErrors = error instanceof HttpErrorResponse ? error.error?.errors : null;
+  if (!fieldErrors) return errorMessage(error);
+  return Object.values<string[]>(fieldErrors).map((messages) => messages[0]).join(' ');
+}

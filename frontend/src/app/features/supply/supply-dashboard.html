@@ -1,0 +1,228 @@
+<header class="page-header">
+  <h1>{{ 'Supply dashboard' | t }}</h1>
+  @if (data(); as d) {
+    <mat-form-field class="year" subscriptSizing="dynamic">
+      <mat-label>{{ 'Year' | t }}</mat-label>
+      <mat-select [formControl]="year">
+        @for (option of d.years; track option) {
+          <mat-option [value]="option">{{ option }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+  }
+</header>
+
+@if (error(); as message) {
+  <p class="form-error" role="alert">{{ message | t }}</p>
+}
+@if (loading()) {
+  <mat-progress-bar mode="indeterminate" class="loading" />
+}
+
+@if (data(); as d) {
+  <section class="kpis" [attr.aria-label]="'Key figures' | t">
+    <div class="panel kpi">
+      <span class="label">{{ 'Stock value' | t }}</span>
+      <span class="value">{{ d.stockValue | number: '1.0-0' }} {{ currency }}</span>
+      <span class="hint">{{ '{count} active articles, at purchase price' | t: { count: (d.activeArticles | number) } }}</span>
+    </div>
+    <a
+      class="panel kpi"
+      [class.alert]="d.toReorder > 0"
+      [routerLink]="canSeeArticles() ? '/articles' : null"
+      [queryParams]="{ lowStock: true }"
+    >
+      <span class="label">
+        @if (d.toReorder > 0) {
+          <mat-icon aria-hidden="true">warning</mat-icon>
+        }
+        {{ 'To reorder' | t }}
+      </span>
+      <span class="value">{{ d.toReorder | number }}</span>
+      <span class="hint">{{ '{count} out of stock' | t: { count: (d.outOfStock | number) } }}</span>
+    </a>
+    <div class="panel kpi">
+      <span class="label">{{ 'Purchases in {year}' | t: { year: d.year } }}</span>
+      <span class="value">{{ d.purchasesTotal | number: '1.0-0' }} {{ currency }}</span>
+      <span class="hint">{{ 'Excluding VAT' | t }}</span>
+    </div>
+    <div class="panel kpi">
+      <span class="label">{{ 'Sales in {year}' | t: { year: d.year } }}</span>
+      <span class="value">{{ d.salesTotal | number: '1.0-0' }} {{ currency }}</span>
+      <span class="hint">{{ 'Excluding VAT' | t }}</span>
+    </div>
+    <a class="panel kpi" [routerLink]="canSeePurchases() ? '/purchases' : null">
+      <span class="label">{{ 'Owed to suppliers' | t }}</span>
+      <span class="value">{{ d.owedToSuppliers | number: '1.0-0' }} {{ currency }}</span>
+      <span class="hint">{{ 'All years, VAT included' | t }}</span>
+    </a>
+  </section>
+
+  <section class="panel">
+    <h2>{{ 'Purchases and sales by month, {year}' | t: { year: d.year } }}</h2>
+    <app-monthly-chart [months]="d.months" />
+  </section>
+
+  <div class="pair">
+    <section class="panel">
+      <h2>{{ 'Main suppliers, {year}' | t: { year: d.year } }}</h2>
+      <p class="muted sub">{{ 'Purchases excluding VAT, and share of the total' | t }}</p>
+      <app-bar-list [items]="d.topSuppliers" [unit]="currency" emptyMessage="No purchases this year yet." />
+    </section>
+    <section class="panel">
+      <h2>{{ 'Stock value by category' | t }}</h2>
+      <p class="muted sub">{{ 'At purchase price, today' | t }}</p>
+      <app-bar-list [items]="d.stockByCategory" [unit]="currency" emptyName="No category" emptyMessage="No stock yet." />
+    </section>
+  </div>
+
+  <section class="panel">
+    <div class="section-head">
+      <div>
+        <h2>{{ 'To order' | t }}</h2>
+        <p class="muted sub">
+          {{
+            'Articles at or below their minimum stock. Suggested: the minimum plus 2 months of sales (from the last 90 days), less what is in stock.'
+              | t
+          }}
+        </p>
+      </div>
+      <mat-form-field class="supplier" subscriptSizing="dynamic">
+        <mat-label>{{ 'Supplier' | t }}</mat-label>
+        <mat-select [formControl]="supplierId">
+          <mat-option [value]="null">{{ 'All suppliers' | t }}</mat-option>
+          @for (supplier of suppliers(); track supplier.id) {
+            <mat-option [value]="supplier.id">{{ supplier.name }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    </div>
+
+    @if (d.reorder.length) {
+      <div class="table-panel">
+        <table mat-table class="responsive-table" [dataSource]="d.reorder">
+          <ng-container matColumnDef="article">
+            <th mat-header-cell *matHeaderCellDef>{{ 'Article' | t }}</th>
+            <td mat-cell *matCellDef="let item" data-label="">
+              <div class="cell-stack">
+                @if (canSeeArticles()) {
+                  <a class="cell-link" [routerLink]="['/articles', item.articleId]">{{ item.reference }}</a>
+                } @else {
+                  <strong>{{ item.reference }}</strong>
+                }
+                <span class="wrap">{{ item.name }}</span>
+              </div>
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="supplier">
+            <th mat-header-cell *matHeaderCellDef>{{ 'Supplier' | t }}</th>
+            <td mat-cell *matCellDef="let item" [attr.data-label]="'Supplier' | t">
+              @if (item.supplierName) {
+                {{ item.supplierName }}
+              } @else {
+                <span class="muted">{{ 'None' | t }}</span>
+              }
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="stock">
+            <th mat-header-cell *matHeaderCellDef class="number">{{ 'In stock / minimum' | t }}</th>
+            <td mat-cell *matCellDef="let item" class="number" [attr.data-label]="'In stock / minimum' | t">
+              @if (item.quantity === 0) {
+                <span class="status warn">{{ 'Out of stock' | t }}</span>
+              } @else {
+                {{ item.quantity | number }}
+              }
+              <span class="muted"> / {{ item.minimumStock | number }}</span>
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="sales">
+            <th mat-header-cell *matHeaderCellDef class="number">{{ 'Sold per month' | t }}</th>
+            <td mat-cell *matCellDef="let item" class="number" [attr.data-label]="'Sold per month' | t">
+              {{ item.monthlySales | number: '1.0-1' }}
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="suggested">
+            <th mat-header-cell *matHeaderCellDef class="number">{{ 'Suggested order' | t }}</th>
+            <td mat-cell *matCellDef="let item" class="number strong" [attr.data-label]="'Suggested order' | t">
+              {{ item.suggestedQuantity | number }}
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="cost">
+            <th mat-header-cell *matHeaderCellDef class="number">{{ 'Estimated cost' | t }}</th>
+            <td mat-cell *matCellDef="let item" class="number" [attr.data-label]="'Estimated cost' | t">
+              {{ item.estimatedCost | number: '1.3-3' }} {{ currency }}
+            </td>
+          </ng-container>
+          <tr mat-header-row *matHeaderRowDef="reorderColumns"></tr>
+          <tr mat-row *matRowDef="let row; columns: reorderColumns"></tr>
+        </table>
+      </div>
+      <p class="total">
+        {{
+          'Estimated total excluding VAT for {count} articles: {amount}'
+            | t: { count: d.reorder.length, amount: (reorderCost() | number: '1.3-3') + ' ' + currency }
+        }}
+        @if (d.toReorder > d.reorder.length && supplierId.value === null) {
+          <span class="muted">{{ 'Showing the first {shown} of {total}.' | t: { shown: d.reorder.length, total: d.toReorder } }}</span>
+        }
+      </p>
+    } @else {
+      <p class="empty-state">{{ 'Nothing to order: every article is above its minimum stock.' | t }}</p>
+    }
+  </section>
+
+  <section class="panel">
+    <h2>{{ 'Dormant stock' | t }}</h2>
+    <p class="muted sub">
+      {{
+        'In stock for over 6 months without a sale in that time: {amount} tied up.'
+          | t: { amount: (d.dormantValue | number: '1.0-0') + ' ' + currency }
+      }}
+    </p>
+    @if (d.dormant.length) {
+      <div class="table-panel">
+        <table mat-table class="responsive-table" [dataSource]="d.dormant">
+          <ng-container matColumnDef="article">
+            <th mat-header-cell *matHeaderCellDef>{{ 'Article' | t }}</th>
+            <td mat-cell *matCellDef="let item" data-label="">
+              <div class="cell-stack">
+                @if (canSeeArticles()) {
+                  <a class="cell-link" [routerLink]="['/articles', item.articleId]">{{ item.reference }}</a>
+                } @else {
+                  <strong>{{ item.reference }}</strong>
+                }
+                <span class="wrap">{{ item.name }}</span>
+              </div>
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="quantity">
+            <th mat-header-cell *matHeaderCellDef class="number">{{ 'In stock' | t }}</th>
+            <td mat-cell *matCellDef="let item" class="number" [attr.data-label]="'In stock' | t">
+              {{ item.quantity | number }}
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="value">
+            <th mat-header-cell *matHeaderCellDef class="number">{{ 'Value' | t }}</th>
+            <td mat-cell *matCellDef="let item" class="number" [attr.data-label]="'Value' | t">
+              {{ item.value | number: '1.3-3' }} {{ currency }}
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="lastSold">
+            <th mat-header-cell *matHeaderCellDef class="number">{{ 'Last sold' | t }}</th>
+            <td mat-cell *matCellDef="let item" class="number" [attr.data-label]="'Last sold' | t">
+              @if (item.lastSoldOn) {
+                {{ item.lastSoldOn | date: 'mediumDate' }}
+              } @else {
+                <span class="muted">{{ 'Never' | t }}</span>
+              }
+            </td>
+          </ng-container>
+          <tr mat-header-row *matHeaderRowDef="dormantColumns"></tr>
+          <tr mat-row *matRowDef="let row; columns: dormantColumns"></tr>
+        </table>
+      </div>
+    } @else {
+      <p class="empty-state">{{ 'No dormant stock.' | t }}</p>
+    }
+  </section>
+}

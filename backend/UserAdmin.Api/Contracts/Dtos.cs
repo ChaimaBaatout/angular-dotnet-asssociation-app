@@ -269,3 +269,77 @@ public record SavePurchaseRequest(
 
 /// <summary>Purchases not fully paid, and what is still owed to suppliers.</summary>
 public record PurchaseStatsDto(int Outstanding, decimal AmountDue);
+
+public record StockCountDto(
+    int Id,
+    int Year,
+    StockCountStatus Status,
+    string? Notes,
+    int LineCount,
+    int CountedCount,
+    int DifferenceCount,
+    // Counted minus expected, at cost, over counted lines: negative when stock is missing.
+    decimal DifferenceValue,
+    // Counted quantities at cost.
+    decimal CountedValue,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset? ValidatedAt,
+    string? ValidatedBy);
+
+public record StockCountLineDto(
+    int Id,
+    int? ArticleId,
+    string Reference,
+    string Name,
+    string? Category,
+    string? Location,
+    int ExpectedQuantity,
+    int? CountedQuantity,
+    int? Difference,
+    decimal UnitCost,
+    decimal? DifferenceValue,
+    DateTimeOffset? CountedAt,
+    string? CountedBy);
+
+public record CreateStockCountRequest([Range(2000, 2100)] int Year, [StringLength(1000)] string? Notes);
+
+/// <summary>An empty quantity clears the count.</summary>
+public record CountLineRequest([Range(0, 1_000_000_000)] int? CountedQuantity);
+
+public record MonthAmountsDto(int Month, decimal Purchases, decimal Sales);
+
+/// <summary>A name with an amount. An empty name means none was given, such as no category; null stands for everything else put together.</summary>
+public record NamedAmountDto(string? Name, decimal Amount);
+
+public record ReorderItemDto(
+    int ArticleId,
+    string Reference,
+    string Name,
+    string? SupplierName,
+    int Quantity,
+    int MinimumStock,
+    decimal MonthlySales,
+    int SuggestedQuantity,
+    decimal EstimatedCost);
+
+public record DormantItemDto(int ArticleId, string Reference, string Name, int Quantity, decimal Value, DateOnly? LastSoldOn);
+
+/// <summary>
+/// Supply figures. Amounts for the year are before tax; stock figures are as of now, at purchase price.
+/// </summary>
+public record SupplyDashboardDto(
+    int Year,
+    IReadOnlyList<int> Years,
+    decimal StockValue,
+    int ActiveArticles,
+    int ToReorder,
+    int OutOfStock,
+    decimal PurchasesTotal,
+    decimal SalesTotal,
+    decimal OwedToSuppliers,
+    IReadOnlyList<MonthAmountsDto> Months,
+    IReadOnlyList<NamedAmountDto> TopSuppliers,
+    IReadOnlyList<NamedAmountDto> StockByCategory,
+    IReadOnlyList<ReorderItemDto> Reorder,
+    IReadOnlyList<DormantItemDto> Dormant,
+    decimal DormantValue);

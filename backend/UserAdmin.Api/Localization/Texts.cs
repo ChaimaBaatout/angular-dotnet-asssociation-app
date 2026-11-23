@@ -79,6 +79,8 @@ public static class Texts
         ["Customers"] = "Clients",
         ["Orders"] = "Commandes",
         ["Purchases"] = "Achats",
+        ["Inventory"] = "Inventaire",
+        ["Dashboards"] = "Tableaux de bord",
         ["View users"] = "Voir les utilisateurs",
         ["Create, edit and delete users"] = "Créer, modifier et supprimer des utilisateurs",
         ["View profiles"] = "Voir les profils",
@@ -93,6 +95,11 @@ public static class Texts
         ["Create, edit and delete orders and record payments"] =
             "Créer, modifier et supprimer des commandes, et enregistrer les paiements",
         ["View purchases"] = "Voir les achats",
+        ["View inventories"] = "Voir les inventaires",
+        ["Count stock, validate and delete inventories"] =
+            "Compter le stock, valider et supprimer des inventaires",
+        ["View the supply dashboard, with costs and sales"] =
+            "Voir le tableau de bord d'approvisionnement, avec les coûts et les ventes",
         ["Create, edit and delete purchases and record payments"] =
             "Créer, modifier et supprimer des achats, et enregistrer les paiements",
 
@@ -141,6 +148,14 @@ public static class Texts
         ["An article on this purchase no longer exists."] = "Un article de cet achat n'existe plus.",
         ["Only {0} of {1} are left in stock, so {2} cannot be taken back out. Some have probably been sold."] =
             "Il ne reste que {0} {1} en stock\u00a0: impossible d'en retirer {2}. Une partie a sans doute été vendue.",
+
+        // Inventory
+        ["There is already an inventory for {0}."] = "Il existe déjà un inventaire pour {0}.",
+        ["This inventory is validated, so it can no longer change."] =
+            "Cet inventaire est validé, il ne peut donc plus être modifié.",
+        ["A validated inventory cannot be deleted, because its counts are already in stock."] =
+            "Un inventaire validé ne peut pas être supprimé, car ses comptages sont déjà appliqués au stock.",
+        ["Count at least one article before validating."] = "Comptez au moins un article avant de valider.",
     };
 }
 

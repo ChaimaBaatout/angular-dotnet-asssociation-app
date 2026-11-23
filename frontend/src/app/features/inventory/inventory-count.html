@@ -1,0 +1,192 @@
+<a matButton class="back-link" routerLink="/inventories">
+  <mat-icon>arrow_back</mat-icon>
+  {{ 'Inventory' | t }}
+</a>
+
+@if (count(); as c) {
+  <header class="page-header">
+    <h1>
+      {{ 'Inventory {year}' | t: { year: c.year } }}
+      <span class="status" [class.active]="c.status === 'Validated'">
+        {{ (c.status === 'Validated' ? 'Validated' : 'In progress') | t }}
+      </span>
+    </h1>
+    @if (editable()) {
+      <div class="header-actions">
+        <button matButton (click)="delete()" [disabled]="busy()">
+          <mat-icon>delete</mat-icon>
+          {{ 'Delete' | t }}
+        </button>
+        <button matButton="filled" (click)="validate()" [disabled]="busy() || c.countedCount === 0">
+          <mat-icon>task_alt</mat-icon>
+          {{ 'Validate the inventory' | t }}
+        </button>
+      </div>
+    }
+  </header>
+
+  @if (c.status === 'Validated') {
+    <p class="form-notice">
+      {{
+        'Validated on {date} by {name}. Stock was corrected by the differences below.'
+          | t: { date: (c.validatedAt | date: 'medium'), name: c.validatedBy }
+      }}
+    </p>
+  } @else if (editable()) {
+    <p class="muted intro">
+      {{
+        'Type what you count for each article and press Enter to go to the next one. Each count is saved straight away, with the stock on record at that moment, so sales made meanwhile are kept.'
+          | t
+      }}
+    </p>
+  }
+  @if (c.notes) {
+    <p class="muted intro">{{ c.notes }}</p>
+  }
+
+  <section class="summary" [attr.aria-label]="'Summary' | t">
+    <div class="panel tile">
+      <span class="label">{{ 'Counted' | t }}</span>
+      <span class="value">{{ '{counted} of {total}' | t: { counted: (c.countedCount | number), total: (c.lineCount | number) } }}</span>
+      <mat-progress-bar mode="determinate" [value]="progress()" [attr.aria-label]="'Counting progress' | t" />
+    </div>
+    <div class="panel tile">
+      <span class="label">{{ 'Articles with a difference' | t }}</span>
+      <span class="value">{{ c.differenceCount | number }}</span>
+    </div>
+    <div class="panel tile">
+      <span class="label">{{ 'Value of the differences' | t }}</span>
+      <span class="value" [class.shortage]="c.differenceValue < 0" [class.surplus]="c.differenceValue > 0">
+        {{ c.differenceValue > 0 ? '+' : '' }}{{ c.differenceValue | number: '1.3-3' }} {{ currency }}
+      </span>
+      <span class="hint muted">{{ 'At purchase price. Negative when stock is missing.' | t }}</span>
+    </div>
+    <div class="panel tile">
+      <span class="label">{{ 'Value counted' | t }}</span>
+      <span class="value">{{ c.countedValue | number: '1.3-3' }} {{ currency }}</span>
+    </div>
+  </section>
+}
+
+@if (error(); as message) {
+  <p class="form-error" role="alert">{{ message | t }}</p>
+}
+
+<div class="filters">
+  <mat-form-field class="search" subscriptSizing="dynamic">
+    <mat-label>{{ 'Reference, name or location' | t }}</mat-label>
+    <mat-icon matPrefix>search</mat-icon>
+    <input matInput type="search" [formControl]="search" />
+  </mat-form-field>
+  <mat-button-toggle-group [formControl]="filter" [attr.aria-label]="'Show' | t" hideSingleSelectionIndicator>
+    @for (option of filters; track option.value) {
+      <mat-button-toggle [value]="option.value">{{ option.label | t }}</mat-button-toggle>
+    }
+  </mat-button-toggle-group>
+</div>
+
+<div class="table-panel">
+  @if (loading()) {
+    <mat-progress-bar mode="indeterminate" />
+  }
+
+  <table mat-table class="responsive-table" [dataSource]="lines()">
+    <ng-container matColumnDef="article">
+      <th mat-header-cell *matHeaderCellDef>{{ 'Article' | t }}</th>
+      <td mat-cell *matCellDef="let line" data-label="">
+        <div class="cell-stack">
+          <strong class="wrap">{{ line.reference }}</strong>
+          <span class="wrap">{{ line.name }}</span>
+          @if (line.location) {
+            <span class="muted">{{ 'Location {location}' | t: { location: line.location } }}</span>
+          }
+          @if (line.articleId === null) {
+            <span class="muted">{{ 'Article deleted' | t }}</span>
+          }
+        </div>
+      </td>
+    </ng-container>
+
+    <ng-container matColumnDef="expected">
+      <th mat-header-cell *matHeaderCellDef class="number">{{ 'On record' | t }}</th>
+      <td mat-cell *matCellDef="let line" class="number" [attr.data-label]="'On record' | t">
+        {{ line.expectedQuantity | number }}
+      </td>
+    </ng-container>
+
+    <ng-container matColumnDef="counted">
+      <th mat-header-cell *matHeaderCellDef>{{ 'Counted' | t }}</th>
+      <td mat-cell *matCellDef="let line" [attr.data-label]="'Counted' | t">
+        @if (editable()) {
+          <span class="count-cell">
+            <input
+              #countInput
+              class="count-input"
+              type="number"
+              min="0"
+              step="1"
+              inputmode="numeric"
+              [value]="line.countedQuantity ?? ''"
+              [attr.aria-label]="'Quantity counted for {name}' | t: { name: line.reference }"
+              [class.invalid]="saveStates().get(line.id) === 'error'"
+              (change)="saveCount(line, countInput)"
+              (keydown.enter)="$event.preventDefault(); next(countInput)"
+            />
+            @switch (saveStates().get(line.id)) {
+              @case ('saving') {
+                <mat-icon class="state muted" [attr.aria-label]="'Saving' | t">sync</mat-icon>
+              }
+              @case ('saved') {
+                <mat-icon class="state saved" [attr.aria-label]="'Saved' | t">check</mat-icon>
+              }
+              @case ('error') {
+                <mat-icon class="state shortage" [attr.aria-label]="'Not saved: enter a whole number of 0 or more' | t">
+                  error
+                </mat-icon>
+              }
+            }
+          </span>
+        } @else if (line.countedQuantity !== null) {
+          {{ line.countedQuantity | number }}
+        } @else {
+          <span class="muted">{{ 'Not counted' | t }}</span>
+        }
+      </td>
+    </ng-container>
+
+    <ng-container matColumnDef="difference">
+      <th mat-header-cell *matHeaderCellDef class="number">{{ 'Difference' | t }}</th>
+      <td mat-cell *matCellDef="let line" class="number" [attr.data-label]="'Difference' | t">
+        @if (line.difference === null) {
+          <span class="muted">—</span>
+        } @else if (line.difference === 0) {
+          <span class="muted">{{ 'None' | t }}</span>
+        } @else {
+          <div class="cell-stack difference" [class.shortage]="line.difference < 0" [class.surplus]="line.difference > 0">
+            <span>
+              <mat-icon aria-hidden="true">{{ line.difference < 0 ? 'south' : 'north' }}</mat-icon>
+              {{ (line.difference < 0 ? '{count} missing' : '{count} extra') | t: { count: ((line.difference < 0 ? -line.difference : line.difference) | number) } }}
+            </span>
+            <span class="muted amount">{{ line.differenceValue | number: '1.3-3' }} {{ currency }}</span>
+          </div>
+        }
+      </td>
+    </ng-container>
+
+    <tr mat-header-row *matHeaderRowDef="columns"></tr>
+    <tr mat-row *matRowDef="let row; columns: columns"></tr>
+  </table>
+
+  @if (!loading() && lines().length === 0 && !error()) {
+    <p class="empty-state">{{ 'No articles match these filters.' | t }}</p>
+  }
+
+  <mat-paginator
+    [length]="total()"
+    [pageIndex]="page()"
+    [pageSize]="pageSize()"
+    [pageSizeOptions]="[20, 50, 100, 200]"
+    (page)="onPage($event)"
+    [attr.aria-label]="'Inventory pages' | t"
+  />
+</div>

@@ -21,6 +21,9 @@ public static class Permissions
     public const string OrdersWrite = "orders.write";
     public const string PurchasesRead = "purchases.read";
     public const string PurchasesWrite = "purchases.write";
+    public const string InventoryRead = "inventory.read";
+    public const string InventoryWrite = "inventory.write";
+    public const string SupplyDashboard = "dashboard.supply";
 
     /// <summary>Policies held through any one of several permissions, for lookups that more than one page needs.</summary>
     public static class Any
@@ -28,13 +31,13 @@ public static class Permissions
         /// <summary>Picking articles for an order or a purchase.</summary>
         public const string PickArticles = "any:pick-articles";
 
-        /// <summary>Choosing a supplier for an article, or filtering or recording purchases.</summary>
+        /// <summary>Choosing a supplier for an article, or filtering purchases or the supply dashboard by supplier.</summary>
         public const string PickSuppliers = "any:pick-suppliers";
 
         public static readonly IReadOnlyDictionary<string, string[]> Policies = new Dictionary<string, string[]>
         {
             [PickArticles] = [OrdersWrite, PurchasesWrite],
-            [PickSuppliers] = [ArticlesRead, PurchasesRead],
+            [PickSuppliers] = [ArticlesRead, PurchasesRead, SupplyDashboard],
         };
     }
 
@@ -54,6 +57,9 @@ public static class Permissions
         new(OrdersWrite, "Orders", "Create, edit and delete orders and record payments"),
         new(PurchasesRead, "Purchases", "View purchases"),
         new(PurchasesWrite, "Purchases", "Create, edit and delete purchases and record payments"),
+        new(InventoryRead, "Inventory", "View inventories"),
+        new(InventoryWrite, "Inventory", "Count stock, validate and delete inventories"),
+        new(SupplyDashboard, "Dashboards", "View the supply dashboard, with costs and sales"),
     ];
 
     public static readonly IReadOnlySet<string> All = Catalog.Select(p => p.Code).ToHashSet();

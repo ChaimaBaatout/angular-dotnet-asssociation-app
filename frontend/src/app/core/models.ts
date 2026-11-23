@@ -367,6 +367,102 @@ export interface PurchaseQuery {
 /** Purchases not fully paid, and what is still owed to suppliers. */
 export type PurchaseStats = OrderStats;
 
+export type StockCountStatus = 'InProgress' | 'Validated';
+
+export interface StockCount {
+  id: number;
+  year: number;
+  status: StockCountStatus;
+  notes: string | null;
+  lineCount: number;
+  countedCount: number;
+  differenceCount: number;
+  /** Counted minus expected, at cost: negative when stock is missing. */
+  differenceValue: number;
+  countedValue: number;
+  createdAt: string;
+  validatedAt: string | null;
+  validatedBy: string | null;
+}
+
+export interface StockCountLine {
+  id: number;
+  /** Null once the article has been deleted. */
+  articleId: number | null;
+  reference: string;
+  name: string;
+  category: string | null;
+  location: string | null;
+  expectedQuantity: number;
+  countedQuantity: number | null;
+  difference: number | null;
+  unitCost: number;
+  differenceValue: number | null;
+  countedAt: string | null;
+  countedBy: string | null;
+}
+
+export type StockCountFilter = 'all' | 'uncounted' | 'counted' | 'differences';
+
+export interface StockCountLineQuery {
+  search?: string;
+  filter: StockCountFilter;
+  page: number;
+  pageSize: number;
+}
+
+export interface MonthAmounts {
+  month: number;
+  purchases: number;
+  sales: number;
+}
+
+/** An empty name means none was given, such as no category; null stands for everything else. */
+export interface NamedAmount {
+  name: string | null;
+  amount: number;
+}
+
+export interface ReorderItem {
+  articleId: number;
+  reference: string;
+  name: string;
+  supplierName: string | null;
+  quantity: number;
+  minimumStock: number;
+  monthlySales: number;
+  suggestedQuantity: number;
+  estimatedCost: number;
+}
+
+export interface DormantItem {
+  articleId: number;
+  reference: string;
+  name: string;
+  quantity: number;
+  value: number;
+  lastSoldOn: string | null;
+}
+
+/** Amounts for the year are before tax; stock figures are as of now, at purchase price. */
+export interface SupplyDashboard {
+  year: number;
+  years: number[];
+  stockValue: number;
+  activeArticles: number;
+  toReorder: number;
+  outOfStock: number;
+  purchasesTotal: number;
+  salesTotal: number;
+  owedToSuppliers: number;
+  months: MonthAmounts[];
+  topSuppliers: NamedAmount[];
+  stockByCategory: NamedAmount[];
+  reorder: ReorderItem[];
+  dormant: DormantItem[];
+  dormantValue: number;
+}
+
 export interface Company {
   name: string;
   address: string | null;
@@ -398,4 +494,7 @@ export const Permissions = {
   ordersWrite: 'orders.write',
   purchasesRead: 'purchases.read',
   purchasesWrite: 'purchases.write',
+  inventoryRead: 'inventory.read',
+  inventoryWrite: 'inventory.write',
+  supplyDashboard: 'dashboard.supply',
 } as const;

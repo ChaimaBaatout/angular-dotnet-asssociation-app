@@ -29,6 +29,10 @@ import {
   SavePaymentRequest,
   SaveProfileRequest,
   SavePurchaseRequest,
+  StockCount,
+  StockCountLine,
+  StockCountLineQuery,
+  SupplyDashboard,
   SaveUserRequest,
   User,
   UserQuery,
@@ -274,5 +278,54 @@ export class PurchasesApi {
 
   delete(id: number) {
     return this.http.delete<void>(`/api/purchases/${id}`);
+  }
+}
+
+@Injectable({ providedIn: 'root' })
+export class InventoriesApi {
+  private readonly http = inject(HttpClient);
+
+  list() {
+    return this.http.get<StockCount[]>('/api/inventories');
+  }
+
+  get(id: number) {
+    return this.http.get<StockCount>(`/api/inventories/${id}`);
+  }
+
+  /** Starts the year's inventory with the articles as they are now. */
+  create(year: number, notes: string | null) {
+    return this.http.post<StockCount>('/api/inventories', { year, notes });
+  }
+
+  lines(id: number, query: StockCountLineQuery) {
+    let params = new HttpParams().set('page', query.page).set('pageSize', query.pageSize).set('filter', query.filter);
+    if (query.search) params = params.set('search', query.search);
+    return this.http.get<PagedResult<StockCountLine>>(`/api/inventories/${id}/lines`, { params });
+  }
+
+  /** Records a count; null clears it. */
+  count(id: number, lineId: number, countedQuantity: number | null) {
+    return this.http.put<StockCountLine>(`/api/inventories/${id}/lines/${lineId}`, { countedQuantity });
+  }
+
+  validate(id: number) {
+    return this.http.post<StockCount>(`/api/inventories/${id}/validate`, null);
+  }
+
+  delete(id: number) {
+    return this.http.delete<void>(`/api/inventories/${id}`);
+  }
+}
+
+@Injectable({ providedIn: 'root' })
+export class SupplyApi {
+  private readonly http = inject(HttpClient);
+
+  dashboard(year: number | null, supplierId: number | null) {
+    let params = new HttpParams();
+    if (year != null) params = params.set('year', year);
+    if (supplierId != null) params = params.set('supplierId', supplierId);
+    return this.http.get<SupplyDashboard>('/api/supply/dashboard', { params });
   }
 }
