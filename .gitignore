@@ -485,3 +485,6 @@ $RECYCLE.BIN/
 frontend/dist/
 frontend/.angular/
 frontend/node_modules/
+
+# Production secrets, never committed
+appsettings.Production.json

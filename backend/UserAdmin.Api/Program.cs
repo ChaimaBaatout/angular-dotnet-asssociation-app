@@ -143,6 +143,11 @@ await DbSeeder.MigrateAndSeedAsync(app.Services);
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 
+// In production the Angular build is copied into wwwroot, so the site and the API share one
+// origin, which the SameSite=Strict refresh cookie requires.
+app.UseDefaultFiles();
+app.UseStaticFiles();
+
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi().AllowAnonymous();
@@ -162,6 +167,10 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+
+// Angular routes such as /orders/12 are served index.html so a page refresh works.
+// Unknown /api addresses and missing files (a .js, a .css...) still answer 404 instead of the page.
+app.MapFallbackToFile("{*path:regex(^(?!api/).*$):nonfile}", "index.html").AllowAnonymous();
 
 app.Run();
 
