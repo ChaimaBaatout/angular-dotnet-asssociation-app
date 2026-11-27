@@ -24,6 +24,10 @@ public static class Permissions
     public const string InventoryRead = "inventory.read";
     public const string InventoryWrite = "inventory.write";
     public const string SupplyDashboard = "dashboard.supply";
+    public const string DeliveriesRead = "deliveries.read";
+    public const string DeliveriesWrite = "deliveries.write";
+    public const string InvoicesRead = "invoices.read";
+    public const string InvoicesWrite = "invoices.write";
 
     /// <summary>Policies held through any one of several permissions, for lookups that more than one page needs.</summary>
     public static class Any
@@ -34,10 +38,18 @@ public static class Permissions
         /// <summary>Choosing a supplier for an article, or filtering purchases or the supply dashboard by supplier.</summary>
         public const string PickSuppliers = "any:pick-suppliers";
 
+        /// <summary>Choosing a customer for an order, or filtering or creating invoices by customer.</summary>
+        public const string PickCustomers = "any:pick-customers";
+
+        /// <summary>Reading the seller's details printed on orders, delivery notes and invoices.</summary>
+        public const string PrintDocuments = "any:print-documents";
+
         public static readonly IReadOnlyDictionary<string, string[]> Policies = new Dictionary<string, string[]>
         {
             [PickArticles] = [OrdersWrite, PurchasesWrite],
             [PickSuppliers] = [ArticlesRead, PurchasesRead, SupplyDashboard],
+            [PickCustomers] = [OrdersRead, InvoicesRead],
+            [PrintDocuments] = [OrdersRead, DeliveriesRead, InvoicesRead],
         };
     }
 
@@ -59,6 +71,10 @@ public static class Permissions
         new(PurchasesWrite, "Purchases", "Create, edit and delete purchases and record payments"),
         new(InventoryRead, "Inventory", "View inventories"),
         new(InventoryWrite, "Inventory", "Count stock, validate and delete inventories"),
+        new(DeliveriesRead, "Delivery notes", "View and print delivery notes"),
+        new(DeliveriesWrite, "Delivery notes", "Create, edit and delete delivery notes"),
+        new(InvoicesRead, "Invoices", "View and print invoices and return invoices"),
+        new(InvoicesWrite, "Invoices", "Create and delete invoices and return invoices, and record their payments"),
         new(SupplyDashboard, "Dashboards", "View the supply dashboard, with costs and sales"),
     ];
 

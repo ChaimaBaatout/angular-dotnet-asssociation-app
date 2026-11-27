@@ -18,7 +18,7 @@
       ·
       <strong>{{ '{amount} still due' | t: { amount: (s.amountDue | number: '1.3-3') + ' ' + currency } }}</strong>
     } @else {
-      {{ 'Every order is paid.' | t }}
+      {{ 'Every order is paid or invoiced.' | t }}
     }
   </p>
 }
@@ -94,7 +94,15 @@
       <th mat-header-cell *matHeaderCellDef>{{ 'Payment' | t }}</th>
       <td mat-cell *matCellDef="let order" [attr.data-label]="'Payment' | t">
         <span class="payment">
-          @if (canWrite()) {
+          @if (order.invoiceId) {
+            <!-- Its payment is on the invoice. -->
+            <span class="status active">{{ 'Invoiced' | t }}</span>
+            @if (canReadInvoices()) {
+              <a class="cell-link amount" [routerLink]="['/invoices', order.invoiceId]">{{ invoiceNumber(order.invoiceId) }}</a>
+            } @else {
+              <span class="muted amount">{{ invoiceNumber(order.invoiceId) }}</span>
+            }
+          } @else if (canWrite()) {
             <button
               type="button"
               class="status"
@@ -112,7 +120,7 @@
               {{ paymentLabel(order.paymentStatus) | t }}
             </span>
           }
-          @if (order.paymentStatus === 'PartiallyPaid') {
+          @if (!order.invoiceId && order.paymentStatus === 'PartiallyPaid') {
             <span class="muted amount">{{ '{amount} due' | t: { amount: (order.amountDue | number: '1.3-3') } }}</span>
           }
         </span>
@@ -133,18 +141,20 @@
         </button>
         <mat-menu #menu="matMenu" xPosition="before">
           <a mat-menu-item [routerLink]="[order.id]">
-            <mat-icon>{{ canWrite() ? 'edit' : 'visibility' }}</mat-icon>
-            <span>{{ (canWrite() ? 'Edit' : 'View') | t }}</span>
+            <mat-icon>{{ canWrite() && !locked(order) ? 'edit' : 'visibility' }}</mat-icon>
+            <span>{{ (canWrite() && !locked(order) ? 'Edit' : 'View') | t }}</span>
           </a>
           <a mat-menu-item [routerLink]="[order.id, 'print']" [queryParams]="{ print: true }">
             <mat-icon>print</mat-icon>
             <span>{{ 'Print or save as PDF' | t }}</span>
           </a>
-          @if (canWrite()) {
+          @if (canWrite() && !order.invoiceId) {
             <button mat-menu-item (click)="editPayment(order)">
               <mat-icon>payments</mat-icon>
               <span>{{ 'Record payment' | t }}</span>
             </button>
+          }
+          @if (canWrite() && !locked(order)) {
             <button mat-menu-item (click)="delete(order)">
               <mat-icon>delete</mat-icon>
               <span>{{ 'Delete' | t }}</span>

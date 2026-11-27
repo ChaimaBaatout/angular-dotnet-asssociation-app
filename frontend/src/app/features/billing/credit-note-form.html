@@ -1,0 +1,150 @@
+<a matButton class="back-link" routerLink="/credit-notes">
+  <mat-icon>arrow_back</mat-icon>
+  {{ 'Return invoices' | t }}
+</a>
+
+<header class="page-header">
+  <h1>{{ 'New return invoice' | t }}</h1>
+</header>
+
+@if (error(); as message) {
+  <p class="form-error" role="alert">{{ message | t }}</p>
+}
+
+<section class="panel">
+  <h2>{{ 'Invoice' | t }}</h2>
+  @if (invoice(); as current) {
+    <p class="chosen">
+      <mat-icon aria-hidden="true">request_quote</mat-icon>
+      <span>
+        <a class="cell-link" [routerLink]="['/invoices', current.id]">{{ invoiceNumber(current.id) }}</a>
+        · {{ current.customer.name }} · {{ current.invoiceDate | date: 'mediumDate' }}
+      </span>
+      <button matButton type="button" (click)="changeInvoice()">{{ 'Change' | t }}</button>
+    </p>
+  } @else {
+    <mat-form-field class="full-width">
+      <mat-label>{{ 'Invoice' | t }}</mat-label>
+      <mat-icon matPrefix>search</mat-icon>
+      <input
+        matInput
+        type="search"
+        [placeholder]="'Invoice number, order number or customer' | t"
+        [formControl]="invoiceSearch"
+        [matAutocomplete]="invoices"
+      />
+      <mat-autocomplete #invoices="matAutocomplete" [displayWith]="displayNothing" (optionSelected)="chooseInvoice($event)">
+        @for (option of invoiceOptions(); track option.id) {
+          <mat-option [value]="option">
+            <span class="option">
+              <strong>{{ invoiceNumber(option.id) }} · {{ option.customerName }}</strong>
+              <span class="muted">
+                {{ option.invoiceDate | date: 'mediumDate' }} · {{ option.netTotal | number: '1.3-3' }} {{ currency }}
+              </span>
+            </span>
+          </mat-option>
+        } @empty {
+          <mat-option disabled>{{ 'No invoices match.' | t }}</mat-option>
+        }
+      </mat-autocomplete>
+    </mat-form-field>
+  }
+</section>
+
+@if (invoice()) {
+  <form [formGroup]="form" (ngSubmit)="create()" novalidate>
+    <section class="panel">
+      <h2>{{ 'Articles returned' | t }}</h2>
+      @if (nothingLeft()) {
+        <p class="empty-state">{{ 'Every article of this invoice has already been returned.' | t }}</p>
+      } @else {
+        <div class="return-lines" role="list" [attr.aria-label]="'Articles returned' | t">
+          <div class="return-line line-header" aria-hidden="true">
+            <span>{{ 'Article' | t }}</span>
+            <span class="number">{{ 'Sold' | t }}</span>
+            <span>{{ 'Returned' | t }}</span>
+            <span class="number">{{ 'Total excl. VAT' | t }}</span>
+          </div>
+          @for (line of lines(); track line.orderLineId) {
+            <div class="return-line" role="listitem">
+              <div class="cell-stack">
+                <strong class="wrap">{{ line.reference }}</strong>
+                <span class="muted wrap">
+                  {{ line.name }} · {{ orderNumber(line.orderId) }} · {{ line.unitPrice | number: '1.3-3' }} {{ currency }}
+                </span>
+              </div>
+              <span class="number">
+                {{ line.sold | number }}
+                @if (line.returned) {
+                  <span class="muted">{{ '({count} already returned)' | t: { count: line.returned } }}</span>
+                }
+              </span>
+              @if (line.returnable) {
+                <mat-form-field subscriptSizing="dynamic">
+                  <mat-label>{{ 'Quantity' | t }}</mat-label>
+                  <input
+                    #quantity
+                    matInput
+                    type="number"
+                    min="0"
+                    step="1"
+                    [max]="line.returnable"
+                    [value]="quantityOf(line) || ''"
+                    (input)="setQuantity(line, quantity.value)"
+                  />
+                  @if (invalidLines().includes(line)) {
+                    <mat-hint class="mismatch">{{ 'Whole number from 0 to {max}' | t: { max: line.returnable } }}</mat-hint>
+                  } @else if (quantityOf(line) !== line.returnable) {
+                    <mat-hint>
+                      <button type="button" class="link-button" (click)="returnAll(line)">
+                        {{ 'All {count}' | t: { count: line.returnable } }}
+                      </button>
+                    </mat-hint>
+                  }
+                </mat-form-field>
+              } @else {
+                <span class="muted">{{ 'All returned' | t }}</span>
+              }
+              <span class="number">{{ quantityOf(line) * line.unitPrice | number: '1.3-3' }}</span>
+            </div>
+          }
+        </div>
+
+        <dl class="totals">
+          <dt>{{ 'Subtotal excl. VAT' | t }}</dt>
+          <dd>{{ totals().subtotal | number: '1.3-3' }} {{ currency }}</dd>
+          <dt>{{ 'VAT' | t }}</dt>
+          <dd>{{ totals().vatAmount | number: '1.3-3' }} {{ currency }}</dd>
+          <dt class="grand">{{ 'Total incl. VAT' | t }}</dt>
+          <dd class="grand">{{ totals().total | number: '1.3-3' }} {{ currency }}</dd>
+        </dl>
+      }
+    </section>
+
+    @if (!nothingLeft()) {
+      <section class="panel">
+        <h2>{{ 'Return' | t }}</h2>
+        <div class="form-grid">
+          <mat-form-field>
+            <mat-label>{{ 'Date' | t }}</mat-label>
+            <input matInput type="date" formControlName="creditNoteDate" />
+            <mat-error>{{ form.controls.creditNoteDate.getError('server') ?? ('Enter the return date.' | t) }}</mat-error>
+          </mat-form-field>
+        </div>
+        <mat-form-field class="full-width">
+          <mat-label>{{ 'Reason (optional)' | t }}</mat-label>
+          <textarea matInput formControlName="reason" rows="2"></textarea>
+          <mat-hint>{{ 'Printed on the return invoice' | t }}</mat-hint>
+          <mat-error>{{ 'Use {max} characters or fewer.' | t: { max: 1000 } }}</mat-error>
+        </mat-form-field>
+        <p class="muted">
+          {{ 'The articles go back in stock, and the total is taken off what the customer owes on the invoice.' | t }}
+        </p>
+        <div class="form-actions">
+          <button matButton="filled" type="submit" [disabled]="busy()">{{ 'Create return invoice' | t }}</button>
+          <a matButton routerLink="/credit-notes">{{ 'Cancel' | t }}</a>
+        </div>
+      </section>
+    }
+  </form>
+}

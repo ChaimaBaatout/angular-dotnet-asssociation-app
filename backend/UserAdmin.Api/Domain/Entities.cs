@@ -191,6 +191,18 @@ public class Order : IPayable
 
     public PaymentStatus PaymentStatus { get; set; }
     public decimal AmountPaid { get; set; }
+
+    /// <summary>
+    /// The invoice the order is billed on. From then on the invoice holds the payment, and the order can no longer
+    /// change or be deleted.
+    /// </summary>
+    public int? InvoiceId { get; set; }
+
+    public Invoice? Invoice { get; set; }
+
+    /// <summary>While the order has a delivery note it can no longer change or be deleted.</summary>
+    public DeliveryNote? DeliveryNote { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
     public List<OrderLine> Lines { get; set; } = [];
@@ -320,4 +332,97 @@ public class StockCountLine
 
     public DateTimeOffset? CountedAt { get; set; }
     public string? CountedBy { get; set; }
+}
+
+/// <summary>The delivery note (bon de livraison) of one order. It prints the order's lines.</summary>
+public class DeliveryNote
+{
+    public int Id { get; set; }
+    public int OrderId { get; set; }
+    public Order Order { get; set; } = null!;
+    public DateOnly DeliveryDate { get; set; }
+
+    /// <summary>Where the goods go, when it is not the customer's address.</summary>
+    public string? DeliveryAddress { get; set; }
+
+    public string? Notes { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+/// <summary>
+/// An invoice (facture) billing one or more orders of the same customer. Payment is recorded on the invoice. Return
+/// invoices lower what the customer owes.
+/// </summary>
+public class Invoice : IPayable
+{
+    public int Id { get; set; }
+    public DateOnly InvoiceDate { get; set; }
+    public int CustomerId { get; set; }
+    public Customer Customer { get; set; } = null!;
+    public string? Notes { get; set; }
+
+    /// <summary>Total of the orders before tax.</summary>
+    public decimal Subtotal { get; set; }
+
+    public decimal VatAmount { get; set; }
+
+    /// <summary>The stamp duty (timbre fiscal) when the invoice was created.</summary>
+    public decimal StampDuty { get; set; }
+
+    /// <summary>Total including tax and stamp duty, before returns.</summary>
+    public decimal Total { get; set; }
+
+    /// <summary>Total of the return invoices made against it.</summary>
+    public decimal ReturnedTotal { get; set; }
+
+    public PaymentStatus PaymentStatus { get; set; }
+
+    /// <summary>Everything received, including what had been paid on the orders before they were invoiced.</summary>
+    public decimal AmountPaid { get; set; }
+
+    /// <summary>What had been paid on the orders before they were invoiced.</summary>
+    public decimal CarriedPayment { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public List<Order> Orders { get; set; } = [];
+    public List<CreditNote> CreditNotes { get; set; } = [];
+
+    /// <summary>What the customer owes in all, once returns are taken off.</summary>
+    decimal IPayable.Total => Total - ReturnedTotal;
+}
+
+/// <summary>A return invoice (facture de retour, avoir): articles brought back from an invoice, put back in stock.</summary>
+public class CreditNote
+{
+    public int Id { get; set; }
+    public DateOnly CreditNoteDate { get; set; }
+    public int InvoiceId { get; set; }
+    public Invoice Invoice { get; set; } = null!;
+    public string? Reason { get; set; }
+    public decimal Subtotal { get; set; }
+    public decimal VatAmount { get; set; }
+    public decimal Total { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public List<CreditNoteLine> Lines { get; set; } = [];
+}
+
+public class CreditNoteLine
+{
+    public int Id { get; set; }
+    public int CreditNoteId { get; set; }
+
+    /// <summary>The invoiced order line the articles come back from.</summary>
+    public int OrderLineId { get; set; }
+
+    public int ArticleId { get; set; }
+    public required string Reference { get; set; }
+    public required string Name { get; set; }
+    public int Quantity { get; set; }
+
+    /// <summary>Price before tax, as sold.</summary>
+    public decimal UnitPrice { get; set; }
+
+    /// <summary>The VAT rate of the order it was sold on.</summary>
+    public decimal VatRate { get; set; }
 }

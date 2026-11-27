@@ -5,7 +5,21 @@ import {
   ArticleOption,
   ArticleQuery,
   ArticleStats,
+  BillingQuery,
   Company,
+  CreateCreditNoteRequest,
+  CreateInvoiceRequest,
+  CreditNote,
+  CreditNoteSummary,
+  DeliveryNote,
+  DeliveryNoteSummary,
+  Invoice,
+  InvoiceQuery,
+  InvoiceSummary,
+  OrderOption,
+  ReturnableLine,
+  SaveDeliveryNoteRequest,
+  UpdateInvoiceRequest,
   Contact,
   ContactOption,
   ContactQuery,
@@ -327,5 +341,109 @@ export class SupplyApi {
     if (year != null) params = params.set('year', year);
     if (supplierId != null) params = params.set('supplierId', supplierId);
     return this.http.get<SupplyDashboard>('/api/supply/dashboard', { params });
+  }
+}
+
+function billingParams(query: BillingQuery): HttpParams {
+  let params = new HttpParams().set('page', query.page).set('pageSize', query.pageSize);
+  if (query.search) params = params.set('search', query.search);
+  if (query.customerId != null) params = params.set('customerId', query.customerId);
+  return params;
+}
+
+@Injectable({ providedIn: 'root' })
+export class DeliveryNotesApi {
+  private readonly http = inject(HttpClient);
+
+  list(query: BillingQuery) {
+    return this.http.get<PagedResult<DeliveryNoteSummary>>('/api/delivery-notes', { params: billingParams(query) });
+  }
+
+  get(id: number) {
+    return this.http.get<DeliveryNote>(`/api/delivery-notes/${id}`);
+  }
+
+  /** Orders without a delivery note, matching an order number or customer name. */
+  deliverableOrders(search: string) {
+    return this.http.get<OrderOption[]>('/api/delivery-notes/deliverable-orders', { params: { search } });
+  }
+
+  create(request: SaveDeliveryNoteRequest) {
+    return this.http.post<DeliveryNote>('/api/delivery-notes', request);
+  }
+
+  update(id: number, request: SaveDeliveryNoteRequest) {
+    return this.http.put<DeliveryNote>(`/api/delivery-notes/${id}`, request);
+  }
+
+  delete(id: number) {
+    return this.http.delete<void>(`/api/delivery-notes/${id}`);
+  }
+}
+
+@Injectable({ providedIn: 'root' })
+export class InvoicesApi {
+  private readonly http = inject(HttpClient);
+
+  list(query: InvoiceQuery) {
+    let params = billingParams(query);
+    if (query.paymentStatus) params = params.set('paymentStatus', query.paymentStatus);
+    return this.http.get<PagedResult<InvoiceSummary>>('/api/invoices', { params });
+  }
+
+  stats() {
+    return this.http.get<OrderStats>('/api/invoices/stats');
+  }
+
+  get(id: number) {
+    return this.http.get<Invoice>(`/api/invoices/${id}`);
+  }
+
+  /** The customer's orders not invoiced yet, oldest first. */
+  billableOrders(customerId: number) {
+    return this.http.get<OrderOption[]>('/api/invoices/billable-orders', { params: { customerId } });
+  }
+
+  create(request: CreateInvoiceRequest) {
+    return this.http.post<Invoice>('/api/invoices', request);
+  }
+
+  update(id: number, request: UpdateInvoiceRequest) {
+    return this.http.put<Invoice>(`/api/invoices/${id}`, request);
+  }
+
+  updatePayment(id: number, request: SavePaymentRequest) {
+    return this.http.put<Invoice>(`/api/invoices/${id}/payment`, request);
+  }
+
+  delete(id: number) {
+    return this.http.delete<void>(`/api/invoices/${id}`);
+  }
+}
+
+@Injectable({ providedIn: 'root' })
+export class CreditNotesApi {
+  private readonly http = inject(HttpClient);
+
+  list(query: BillingQuery & { invoiceId?: number | null }) {
+    let params = billingParams(query);
+    if (query.invoiceId != null) params = params.set('invoiceId', query.invoiceId);
+    return this.http.get<PagedResult<CreditNoteSummary>>('/api/credit-notes', { params });
+  }
+
+  get(id: number) {
+    return this.http.get<CreditNote>(`/api/credit-notes/${id}`);
+  }
+
+  returnable(invoiceId: number) {
+    return this.http.get<ReturnableLine[]>('/api/credit-notes/returnable', { params: { invoiceId } });
+  }
+
+  create(request: CreateCreditNoteRequest) {
+    return this.http.post<CreditNote>('/api/credit-notes', request);
+  }
+
+  delete(id: number) {
+    return this.http.delete<void>(`/api/credit-notes/${id}`);
   }
 }

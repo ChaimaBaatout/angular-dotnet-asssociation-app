@@ -186,7 +186,9 @@ public record OrderSummaryDto(
     PaymentStatus PaymentStatus,
     decimal AmountPaid,
     decimal AmountDue,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    int? InvoiceId,
+    int? DeliveryNoteId);
 
 public record OrderDto(
     int Id,
@@ -202,7 +204,9 @@ public record OrderDto(
     decimal AmountPaid,
     decimal AmountDue,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt,
+    int? InvoiceId,
+    int? DeliveryNoteId);
 
 public record OrderLineRequest(
     int ArticleId,
@@ -343,3 +347,155 @@ public record SupplyDashboardDto(
     IReadOnlyList<ReorderItemDto> Reorder,
     IReadOnlyList<DormantItemDto> Dormant,
     decimal DormantValue);
+
+/// <summary>An order to choose for a delivery note or an invoice.</summary>
+public record OrderOptionDto(
+    int Id,
+    DateOnly OrderDate,
+    int? CustomerId,
+    string? CustomerName,
+    int LineCount,
+    decimal Subtotal,
+    decimal VatAmount,
+    decimal Total,
+    decimal AmountPaid);
+
+public record DeliveryNoteSummaryDto(
+    int Id,
+    DateOnly DeliveryDate,
+    int OrderId,
+    DateOnly OrderDate,
+    int? CustomerId,
+    string? CustomerName,
+    int LineCount,
+    int Quantity,
+    int? InvoiceId);
+
+public record DeliveryNoteDto(
+    int Id,
+    DateOnly DeliveryDate,
+    string? DeliveryAddress,
+    string? Notes,
+    OrderDto Order,
+    DateTimeOffset CreatedAt);
+
+/// <summary>OrderId is only read when creating: a delivery note stays with its order.</summary>
+public record SaveDeliveryNoteRequest(
+    int OrderId,
+    DateOnly DeliveryDate,
+    [StringLength(500)] string? DeliveryAddress,
+    [StringLength(1000)] string? Notes);
+
+public record InvoiceSummaryDto(
+    int Id,
+    DateOnly InvoiceDate,
+    int CustomerId,
+    string CustomerName,
+    int OrderCount,
+    decimal Total,
+    decimal ReturnedTotal,
+    decimal NetTotal,
+    PaymentStatus PaymentStatus,
+    decimal AmountPaid,
+    decimal AmountDue,
+    decimal RefundDue,
+    int CreditNoteCount);
+
+public record InvoiceOrderDto(
+    int Id,
+    DateOnly OrderDate,
+    IReadOnlyList<OrderLineDto> Lines,
+    decimal VatRate,
+    decimal Subtotal,
+    decimal VatAmount,
+    decimal Total,
+    int? DeliveryNoteId);
+
+public record InvoiceCreditNoteDto(int Id, DateOnly CreditNoteDate, decimal Total);
+
+/// <summary>
+/// NetTotal is what the customer owes once returns are taken off. RefundDue is what was paid beyond it, owed back to
+/// the customer. VatRate is null when the orders were made at different rates.
+/// </summary>
+public record InvoiceDto(
+    int Id,
+    DateOnly InvoiceDate,
+    OrderCustomerDto Customer,
+    string? Notes,
+    IReadOnlyList<InvoiceOrderDto> Orders,
+    IReadOnlyList<InvoiceCreditNoteDto> CreditNotes,
+    decimal? VatRate,
+    decimal Subtotal,
+    decimal VatAmount,
+    decimal StampDuty,
+    decimal Total,
+    decimal ReturnedTotal,
+    decimal NetTotal,
+    PaymentStatus PaymentStatus,
+    decimal AmountPaid,
+    decimal AmountDue,
+    decimal RefundDue,
+    bool CanDelete,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset UpdatedAt);
+
+public record CreateInvoiceRequest(
+    int CustomerId,
+    DateOnly InvoiceDate,
+    [StringLength(1000)] string? Notes,
+    [Required, MinLength(1, ErrorMessage = "Choose at least one order.")] IReadOnlyList<int> OrderIds);
+
+public record UpdateInvoiceRequest(DateOnly InvoiceDate, [StringLength(1000)] string? Notes);
+
+/// <summary>An invoiced line and how many of it can still come back.</summary>
+public record ReturnableLineDto(
+    int OrderLineId,
+    int OrderId,
+    string Reference,
+    string Name,
+    int Sold,
+    int Returned,
+    int Returnable,
+    decimal UnitPrice,
+    decimal VatRate);
+
+public record CreditNoteSummaryDto(
+    int Id,
+    DateOnly CreditNoteDate,
+    int InvoiceId,
+    int CustomerId,
+    string CustomerName,
+    int LineCount,
+    decimal Total);
+
+public record CreditNoteLineDto(
+    int Id,
+    int OrderLineId,
+    string Reference,
+    string Name,
+    int Quantity,
+    decimal UnitPrice,
+    decimal VatRate,
+    decimal LineTotal);
+
+public record CreditNoteDto(
+    int Id,
+    DateOnly CreditNoteDate,
+    int InvoiceId,
+    DateOnly InvoiceDate,
+    OrderCustomerDto Customer,
+    string? Reason,
+    IReadOnlyList<CreditNoteLineDto> Lines,
+    decimal? VatRate,
+    decimal Subtotal,
+    decimal VatAmount,
+    decimal Total,
+    DateTimeOffset CreatedAt);
+
+public record CreditNoteLineRequest(int OrderLineId, [Range(1, 1_000_000)] int Quantity);
+
+public record CreateCreditNoteRequest(
+    int InvoiceId,
+    DateOnly CreditNoteDate,
+    [StringLength(1000)] string? Reason,
+    [Required, MinLength(1, ErrorMessage = "Choose at least one article to return.")] IReadOnlyList<CreditNoteLineRequest> Lines);

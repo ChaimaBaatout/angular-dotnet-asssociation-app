@@ -28,5 +28,35 @@ internal static class Payments
         return null;
     }
 
+    /// <summary>
+    /// Sets the status from the amount received, after the total changed (a return lowers it). An amount above the
+    /// total stays as it is and counts as Paid: the difference is owed back to the customer.
+    /// </summary>
+    public static void Settle(IPayable document) =>
+        document.PaymentStatus = document.AmountPaid <= 0 ? PaymentStatus.NotPaid
+            : document.AmountPaid >= document.Total ? PaymentStatus.Paid
+            : PaymentStatus.PartiallyPaid;
+
     public static decimal RoundMoney(decimal value) => Math.Round(value, 3, MidpointRounding.AwayFromZero);
+}
+
+/// <summary>Document numbers are formed from the id. They must match the frontend's number functions.</summary>
+internal static class Numbers
+{
+    public const string OrderPrefix = "ORD-";
+    public const string DeliveryNotePrefix = "BL-";
+    public const string InvoicePrefix = "FAC-";
+    public const string CreditNotePrefix = "AV-";
+
+    public static string Order(int id) => $"{OrderPrefix}{id:00000}";
+    public static string DeliveryNote(int id) => $"{DeliveryNotePrefix}{id:00000}";
+    public static string Invoice(int id) => $"{InvoicePrefix}{id:00000}";
+    public static string CreditNote(int id) => $"{CreditNotePrefix}{id:00000}";
+
+    /// <summary>The id in a number typed with or without its prefix and zeros, such as FAC-00012 or 12.</summary>
+    public static int? Parse(string term, string prefix)
+    {
+        var digits = term.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) ? term[prefix.Length..] : term;
+        return int.TryParse(digits, out var id) ? id : null;
+    }
 }

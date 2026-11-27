@@ -34,7 +34,8 @@ public class OrdersController(AppDbContext db) : ControllerBase
                 ? query.Where(o => o.Id == id || o.Customer!.Name.Contains(term))
                 : query.Where(o => o.Customer!.Name.Contains(term));
         }
-        if (paymentStatus is not null) query = query.Where(o => o.PaymentStatus == paymentStatus);
+        // An invoiced order's payment is on its invoice, so it matches no payment status.
+        if (paymentStatus is not null) query = query.Where(o => o.InvoiceId == null && o.PaymentStatus == paymentStatus);
         if (customerId is not null) query = query.Where(o => o.CustomerId == customerId);
 
         var total = await query.CountAsync();
@@ -42,7 +43,8 @@ public class OrdersController(AppDbContext db) : ControllerBase
             .Skip((page - 1) * pageSize).Take(pageSize)
             .Select(o => new OrderSummaryDto(
                 o.Id, o.OrderDate, o.CustomerId, o.Customer != null ? o.Customer.Name : null, o.Lines.Count,
-                o.Total, o.PaymentStatus, o.AmountPaid, o.Total - o.AmountPaid, o.CreatedAt))
+                o.Total, o.PaymentStatus, o.AmountPaid, o.Total - o.AmountPaid, o.CreatedAt,
+                o.InvoiceId, o.DeliveryNote != null ? o.DeliveryNote.Id : null))
             .ToListAsync();
         return new PagedResult<OrderSummaryDto>(items, total, page, pageSize);
     }
@@ -51,7 +53,8 @@ public class OrdersController(AppDbContext db) : ControllerBase
     [Authorize(Permissions.OrdersRead)]
     public async Task<OrderStatsDto> Stats()
     {
-        var outstanding = db.Orders.AsNoTracking().Where(o => o.PaymentStatus != PaymentStatus.Paid);
+        // What is owed on invoiced orders is counted on their invoices.
+        var outstanding = db.Orders.AsNoTracking().Where(o => o.InvoiceId == null && o.PaymentStatus != PaymentStatus.Paid);
         return new OrderStatsDto(await outstanding.CountAsync(), await outstanding.SumAsync(o => o.Total - o.AmountPaid));
     }
 
@@ -59,7 +62,7 @@ public class OrdersController(AppDbContext db) : ControllerBase
     [Authorize(Permissions.OrdersRead)]
     public async Task<ActionResult<OrderDto>> Get(int id)
     {
-        var order = await LoadDtoAsync(id);
+        var order = await LoadDtoAsync(db, id);
         return order is null ? NotFound() : order;
     }
 
@@ -69,7 +72,7 @@ public class OrdersController(AppDbContext db) : ControllerBase
     {
         var order = new Order { VatRate = VatRate };
         if (await SaveAsync(order, request, []) is { } failed) return failed;
-        return CreatedAtAction(nameof(Get), new { id = order.Id }, await LoadDtoAsync(order.Id));
+        return CreatedAtAction(nameof(Get), new { id = order.Id }, await LoadDtoAsync(db, order.Id));
     }
 
     [HttpPut("{id:int}")]
@@ -78,9 +81,12 @@ public class OrdersController(AppDbContext db) : ControllerBase
     {
         var order = await db.Orders.Include(o => o.Lines).SingleOrDefaultAsync(o => o.Id == id);
         if (order is null) return NotFound();
+        if (await LockedAsync(order, T("{0} is on invoice {1}, so it can no longer change."),
+                T("{0} has delivery note {1}. Delete the delivery note to change the order.")) is { } locked)
+            return locked;
 
         if (await SaveAsync(order, request, order.Lines.ToList()) is { } failed) return failed;
-        return (await LoadDtoAsync(id))!;
+        return (await LoadDtoAsync(db, id))!;
     }
 
     [HttpPut("{id:int}/payment")]
@@ -89,11 +95,14 @@ public class OrdersController(AppDbContext db) : ControllerBase
     {
         var order = await db.Orders.SingleOrDefaultAsync(o => o.Id == id);
         if (order is null) return NotFound();
+        if (order.InvoiceId is { } invoiceId)
+            return Conflict(T("{0} is on invoice {1}: record the payment on the invoice.",
+                Numbers.Order(id), Numbers.Invoice(invoiceId)));
 
         if (ApplyPayment(order, request.PaymentStatus, request.AmountPaid) is { } invalid) return invalid;
         order.UpdatedAt = DateTimeOffset.UtcNow;
         await db.SaveChangesAsync();
-        return (await LoadDtoAsync(id))!;
+        return (await LoadDtoAsync(db, id))!;
     }
 
     /// <summary>Deletes the order and puts its quantities back in stock.</summary>
@@ -103,6 +112,9 @@ public class OrdersController(AppDbContext db) : ControllerBase
     {
         var order = await db.Orders.Include(o => o.Lines).SingleOrDefaultAsync(o => o.Id == id);
         if (order is null) return NotFound();
+        if (await LockedAsync(order, T("{0} is on invoice {1}, so it cannot be deleted."),
+                T("{0} has delivery note {1}. Delete the delivery note first.")) is { } locked)
+            return locked;
 
         await using var transaction = await db.Database.BeginTransactionAsync();
         await ReturnStockAsync(order.Lines);
@@ -203,7 +215,26 @@ public class OrdersController(AppDbContext db) : ControllerBase
         return ValidationProblem(ModelState);
     }
 
-    private async Task<OrderDto?> LoadDtoAsync(int id) =>
+    /// <summary>
+    /// The conflict to answer when the order is invoiced or delivered, which freezes it. The messages take the order
+    /// number and then the invoice or delivery note number.
+    /// </summary>
+    private async Task<ActionResult?> LockedAsync(Order order, string invoicedMessage, string deliveredMessage)
+    {
+        if (order.InvoiceId is { } invoiceId)
+            return Conflict(string.Format(invoicedMessage, Numbers.Order(order.Id), Numbers.Invoice(invoiceId)));
+        var deliveryNoteId = await db.DeliveryNotes.Where(d => d.OrderId == order.Id).Select(d => (int?)d.Id)
+            .SingleOrDefaultAsync();
+        return deliveryNoteId is { } noteId
+            ? Conflict(string.Format(deliveredMessage, Numbers.Order(order.Id), Numbers.DeliveryNote(noteId)))
+            : null;
+    }
+
+    private ConflictObjectResult Conflict(string detail) =>
+        Conflict(new ProblemDetails { Status = StatusCodes.Status409Conflict, Title = "Conflict", Detail = detail });
+
+    /// <summary>Also used by delivery notes, which show their order.</summary>
+    internal static async Task<OrderDto?> LoadDtoAsync(AppDbContext db, int id) =>
         await db.Orders.AsNoTracking().Where(o => o.Id == id)
             .Select(o => new OrderDto(
                 o.Id,
@@ -214,6 +245,6 @@ public class OrdersController(AppDbContext db) : ControllerBase
                 o.Lines.OrderBy(l => l.Id).Select(l => new OrderLineDto(
                     l.Id, l.ArticleId, l.Reference, l.Name, l.Quantity, l.UnitPrice, l.Quantity * l.UnitPrice)).ToList(),
                 o.VatRate, o.Subtotal, o.VatAmount, o.Total, o.PaymentStatus, o.AmountPaid, o.Total - o.AmountPaid,
-                o.CreatedAt, o.UpdatedAt))
+                o.CreatedAt, o.UpdatedAt, o.InvoiceId, o.DeliveryNote != null ? o.DeliveryNote.Id : null))
             .SingleOrDefaultAsync();
 }

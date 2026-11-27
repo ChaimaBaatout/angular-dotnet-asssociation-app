@@ -1,0 +1,61 @@
+/* Extra parts for the delivery note, invoice and return invoice sheets, on top of the order's print styles. */
+
+.references p {
+  white-space: nowrap;
+}
+
+.parties {
+  display: flex;
+  gap: 16px;
+  margin: 18px 0;
+
+  .customer {
+    margin: 0;
+    flex: 1;
+    max-width: none;
+  }
+}
+
+.group-row td {
+  padding-top: 10px !important;
+  background: #f6f8fa;
+  font-weight: 500;
+  color: #1f4f6e;
+}
+
+.subtotal-row td {
+  color: #555;
+  font-size: 9pt;
+}
+
+.signatures {
+  display: flex;
+  gap: 24px;
+  margin-top: 36px;
+  break-inside: avoid;
+
+  div {
+    flex: 1;
+    min-height: 70px;
+    padding: 8px 10px;
+    border: 1px solid #bbb;
+    border-radius: 4px;
+    color: #666;
+    font-size: 9pt;
+  }
+}
+
+.credit {
+  color: #8a1c1c;
+}
+
+.toolbar mat-slide-toggle {
+  margin-inline-end: auto;
+}
+
+@media (max-width: 599.98px) {
+  .parties,
+  .signatures {
+    flex-direction: column;
+  }
+}

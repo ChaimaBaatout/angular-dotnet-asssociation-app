@@ -21,6 +21,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<PurchaseLine> PurchaseLines => Set<PurchaseLine>();
     public DbSet<StockCount> StockCounts => Set<StockCount>();
     public DbSet<StockCountLine> StockCountLines => Set<StockCountLine>();
+    public DbSet<DeliveryNote> DeliveryNotes => Set<DeliveryNote>();
+    public DbSet<Invoice> Invoices => Set<Invoice>();
+    public DbSet<CreditNote> CreditNotes => Set<CreditNote>();
+    public DbSet<CreditNoteLine> CreditNoteLines => Set<CreditNoteLine>();
 
     protected override void OnModelCreating(ModelBuilder model)
     {
@@ -71,6 +75,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         });
 
         ConfigureStockCounts(model);
+        ConfigureBilling(model);
         model.Entity<Supplier>(ConfigureContact);
         model.Entity<Customer>(ConfigureContact);
 
@@ -145,7 +150,63 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         });
     }
 
-    private static void ConfigureStockCounts(ModelBuilder model)
+    private static void ConfigureBilling(ModelBuilder model)
+    {
+        model.Entity<DeliveryNote>(e =>
+        {
+            e.Property(d => d.DeliveryAddress).HasMaxLength(500);
+            e.Property(d => d.Notes).HasMaxLength(1000);
+            e.HasIndex(d => d.DeliveryDate);
+            e.HasOne(d => d.Order).WithOne(o => o.DeliveryNote).HasForeignKey<DeliveryNote>(d => d.OrderId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        model.Entity<Invoice>(e =>
+        {
+            e.Property(i => i.Notes).HasMaxLength(1000);
+            e.Property(i => i.Subtotal).HasPrecision(18, 3);
+            e.Property(i => i.VatAmount).HasPrecision(18, 3);
+            e.Property(i => i.StampDuty).HasPrecision(18, 3);
+            e.Property(i => i.Total).HasPrecision(18, 3);
+            e.Property(i => i.ReturnedTotal).HasPrecision(18, 3);
+            e.Property(i => i.AmountPaid).HasPrecision(18, 3);
+            e.Property(i => i.CarriedPayment).HasPrecision(18, 3);
+            e.Property(i => i.PaymentStatus).HasConversion<string>().HasMaxLength(20);
+            e.HasIndex(i => i.InvoiceDate);
+            e.HasIndex(i => i.PaymentStatus);
+            e.HasOne(i => i.Customer).WithMany().HasForeignKey(i => i.CustomerId)
+                .OnDelete(DeleteBehavior.Restrict);
+            e.HasMany(i => i.Orders).WithOne(o => o.Invoice).HasForeignKey(o => o.InvoiceId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        model.Entity<CreditNote>(e =>
+        {
+            e.Property(c => c.Reason).HasMaxLength(1000);
+            e.Property(c => c.Subtotal).HasPrecision(18, 3);
+            e.Property(c => c.VatAmount).HasPrecision(18, 3);
+            e.Property(c => c.Total).HasPrecision(18, 3);
+            e.HasIndex(c => c.CreditNoteDate);
+            e.HasOne(c => c.Invoice).WithMany(i => i.CreditNotes).HasForeignKey(c => c.InvoiceId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        model.Entity<CreditNoteLine>(e =>
+        {
+            e.Property(l => l.Reference).HasMaxLength(50);
+            e.Property(l => l.Name).HasMaxLength(200);
+            e.Property(l => l.UnitPrice).HasPrecision(18, 3);
+            e.Property(l => l.VatRate).HasPrecision(5, 4);
+            e.HasOne<CreditNote>().WithMany(c => c.Lines).HasForeignKey(l => l.CreditNoteId)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<OrderLine>().WithMany().HasForeignKey(l => l.OrderLineId)
+                .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Article>().WithMany().HasForeignKey(l => l.ArticleId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+    }
+
+        private static void ConfigureStockCounts(ModelBuilder model)
     {
         model.Entity<StockCount>(e =>
         {

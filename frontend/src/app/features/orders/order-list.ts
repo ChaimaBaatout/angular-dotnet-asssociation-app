@@ -22,6 +22,7 @@ import { I18n, TranslatePipe } from '../../core/i18n';
 import {
   ContactOption,
   CURRENCY,
+  invoiceNumber,
   orderNumber,
   OrderStats,
   OrderSummary,
@@ -109,6 +110,7 @@ export class OrderList implements OnInit {
 
   protected readonly currency = CURRENCY;
   protected readonly number = orderNumber;
+  protected readonly invoiceNumber = invoiceNumber;
   protected readonly paymentLabel = paymentLabel;
   protected readonly statuses = PAYMENT_STATUSES;
   protected readonly columns = ['order', 'customer', 'total', 'payment', 'actions'];
@@ -127,6 +129,7 @@ export class OrderList implements OnInit {
   protected readonly stats = signal<OrderStats | null>(null);
   protected readonly customers = signal<ContactOption[]>([]);
   protected readonly canWrite = computed(() => this.auth.can(Permissions.ordersWrite));
+  protected readonly canReadInvoices = computed(() => this.auth.can(Permissions.invoicesRead));
 
   private readonly reload$ = new Subject<void>();
 
@@ -167,6 +170,11 @@ export class OrderList implements OnInit {
 
   protected statusClass(status: PaymentStatus): string {
     return status === 'Paid' ? 'active' : status === 'PartiallyPaid' ? 'low' : 'warn';
+  }
+
+  /** Invoiced or delivered orders can no longer change or be deleted. */
+  protected locked(order: OrderSummary): boolean {
+    return order.invoiceId !== null || order.deliveryNoteId !== null;
   }
 
   protected onPage(event: PageEvent): void {

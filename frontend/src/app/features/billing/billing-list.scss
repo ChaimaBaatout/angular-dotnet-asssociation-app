@@ -1,0 +1,45 @@
+/* Shared by the delivery note, invoice and return invoice lists. */
+
+.intro,
+.summary {
+  margin: -8px 0 16px;
+}
+
+.filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.search {
+  grid-column: span 2;
+}
+
+.amount {
+  white-space: nowrap;
+}
+
+.payment {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+button.status {
+  border: 0;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    outline: 2px solid var(--mat-sys-primary);
+    outline-offset: 1px;
+  }
+}
+
+@media (max-width: 599.98px) {
+  .search {
+    grid-column: 1 / -1;
+  }
+}

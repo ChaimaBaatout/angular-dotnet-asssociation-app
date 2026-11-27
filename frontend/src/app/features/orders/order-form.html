@@ -6,15 +6,51 @@
 <header class="page-header">
   <h1>{{ title() }}</h1>
   @if (order(); as current) {
-    <a matButton="outlined" [routerLink]="['/orders', current.id, 'print']" [queryParams]="{ print: true }">
-      <mat-icon>print</mat-icon>
-      {{ 'Print or save as PDF' | t }}
-    </a>
+    <div class="header-actions">
+      <a matButton="outlined" [routerLink]="['/orders', current.id, 'print']" [queryParams]="{ print: true }">
+        <mat-icon>print</mat-icon>
+        {{ 'Print or save as PDF' | t }}
+      </a>
+      @if (current.deliveryNoteId; as noteId) {
+        @if (canReadDeliveries()) {
+          <a matButton="outlined" [routerLink]="['/delivery-notes', noteId, 'print']">
+            <mat-icon>local_shipping</mat-icon>
+            {{ 'Delivery note {number}' | t: { number: deliveryNoteNumber(noteId) } }}
+          </a>
+        }
+      } @else if (canWriteDeliveries()) {
+        <button matButton="outlined" type="button" (click)="createDeliveryNote()">
+          <mat-icon>local_shipping</mat-icon>
+          {{ 'Create delivery note' | t }}
+        </button>
+      }
+    </div>
   }
 </header>
 
 @if (error(); as message) {
   <p class="form-error" role="alert">{{ message | t }}</p>
+}
+
+@if (order(); as current) {
+  @if (current.invoiceId; as invoiceId) {
+    <p class="lock-notice" role="status">
+      <mat-icon aria-hidden="true">lock</mat-icon>
+      <span>
+        {{ 'This order is on invoice {number}, so it can no longer change. Payments are recorded on the invoice.' | t: { number: invoiceNumber(invoiceId) } }}
+        @if (canReadInvoices()) {
+          <a class="cell-link" [routerLink]="['/invoices', invoiceId]">{{ 'Open the invoice' | t }}</a>
+        }
+      </span>
+    </p>
+  } @else if (current.deliveryNoteId; as noteId) {
+    <p class="lock-notice" role="status">
+      <mat-icon aria-hidden="true">lock</mat-icon>
+      <span>
+        {{ 'This order has delivery note {number}, so it can no longer change. Delete the delivery note to change it.' | t: { number: deliveryNoteNumber(noteId) } }}
+      </span>
+    </p>
+  }
 }
 
 @if (!loadFailed()) {
@@ -50,7 +86,7 @@
 
     <section class="panel">
       <h2>{{ 'Articles' | t }}</h2>
-      @if (canWrite()) {
+      @if (editable()) {
         <mat-form-field class="full-width">
           <mat-label>{{ 'Add an article' | t }}</mat-label>
           <mat-icon matPrefix>search</mat-icon>
@@ -113,7 +149,7 @@
                 <mat-error>{{ '0 or more, up to 3 decimals' | t }}</mat-error>
               </mat-form-field>
               <span class="number line-total">{{ lineTotal(line) | number: '1.3-3' }} {{ currency }}</span>
-              @if (canWrite()) {
+              @if (editable()) {
                 <button
                   matIconButton
                   type="button"
@@ -130,7 +166,7 @@
         </div>
       } @else {
         <p class="empty-state" [class.mismatch]="lines.touched">
-          {{ (canWrite() ? 'Search for an article above to add it to the order.' : 'This order has no articles.') | t }}
+          {{ (editable() ? 'Search for an article above to add it to the order.' : 'This order has no articles.') | t }}
         </p>
       }
       @if (lines.getError('server'); as message) {
@@ -149,7 +185,11 @@
 
     <section class="panel">
       <h2>{{ 'Payment' | t }}</h2>
-      <app-payment-fields [group]="payment" [total]="totals().total" />
+      @if (order()?.invoiceId; as invoiceId) {
+        <p>{{ 'Recorded on invoice {number}.' | t: { number: invoiceNumber(invoiceId) } }}</p>
+      } @else {
+        <app-payment-fields [group]="payment" [total]="totals().total" />
+      }
 
       @if (order(); as current) {
         <p class="muted">
@@ -160,7 +200,7 @@
         </p>
       }
 
-      @if (canWrite()) {
+      @if (editable()) {
         <div class="form-actions">
           <button matButton="filled" type="submit" [disabled]="busy()">{{ (id() ? 'Save' : 'Create order') | t }}</button>
           <button matButton="tonal" type="button" [disabled]="busy()" (click)="save(true)">

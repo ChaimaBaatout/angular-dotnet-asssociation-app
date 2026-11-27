@@ -4,6 +4,7 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormArray, FormBuilder, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatAutocompleteModule, MatAutocompleteSelectedEvent } from '@angular/material/autocomplete';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -19,6 +20,9 @@ import {
   ArticleOption,
   ContactOption,
   CURRENCY,
+  DeliveryNote,
+  deliveryNoteNumber,
+  invoiceNumber,
   Order,
   orderNumber,
   Permissions,
@@ -26,6 +30,7 @@ import {
   SaveOrderRequest,
   VAT_RATE,
 } from '../../core/models';
+import { DeliveryNoteDialog, DeliveryNoteDialogData } from '../billing/delivery-note-dialog';
 import { PaymentFields, paymentGroup, paymentRequest } from './payment';
 
 const PRICE = [Validators.required, Validators.min(0), Validators.max(1_000_000_000), Validators.pattern(/^\d+(\.\d{1,3})?$/)];
@@ -57,6 +62,7 @@ function today(): string {
     MatInputModule,
     MatSelectModule,
     MatButtonModule,
+    MatDialogModule,
     MatIconModule,
     MatSnackBarModule,
     PaymentFields,
@@ -73,17 +79,26 @@ export class OrderForm implements OnInit {
   private readonly router = inject(Router);
   private readonly snackBar = inject(MatSnackBar);
   private readonly i18n = inject(I18n);
+  private readonly dialog = inject(MatDialog);
 
   /** Route parameter; absent when creating. */
   readonly id = input<string>();
 
   protected readonly currency = CURRENCY;
+  protected readonly invoiceNumber = invoiceNumber;
+  protected readonly deliveryNoteNumber = deliveryNoteNumber;
   protected readonly canWrite = computed(() => this.auth.can(Permissions.ordersWrite));
+  protected readonly canReadDeliveries = computed(() => this.auth.can(Permissions.deliveriesRead));
+  protected readonly canWriteDeliveries = computed(() => this.auth.can(Permissions.deliveriesWrite));
+  protected readonly canReadInvoices = computed(() => this.auth.can(Permissions.invoicesRead));
+  /** An invoiced or delivered order is frozen. */
+  protected readonly locked = computed(() => !!this.order()?.invoiceId || !!this.order()?.deliveryNoteId);
+  protected readonly editable = computed(() => this.canWrite() && !this.locked());
   protected readonly title = computed(() => {
     const id = this.id();
     if (!id) return this.i18n.t('New order');
     const number = orderNumber(Number(id));
-    return this.canWrite() ? this.i18n.t('Edit {number}', { number }) : number;
+    return this.editable() ? this.i18n.t('Edit {number}', { number }) : number;
   });
 
   protected readonly lines = new FormArray<LineGroup>([], Validators.required);
@@ -164,13 +179,28 @@ export class OrderForm implements OnInit {
             amountPaid: order.paymentStatus === 'PartiallyPaid' ? order.amountPaid : 0,
           },
         });
-        if (!this.canWrite()) this.form.disable();
+        if (!this.editable()) {
+          this.form.disable();
+          this.articleSearch.disable();
+        }
       },
       error: (error) => {
         this.loadFailed.set(true);
         this.error.set(error.status === 404 ? 'This order no longer exists.' : errorMessage(error));
       },
     });
+  }
+
+  /** Makes the delivery note for this order, then opens it to print. */
+  protected createDeliveryNote(): void {
+    const order = this.order()!;
+    const data: DeliveryNoteDialogData = { order: { id: order.id, customerName: order.customer?.name ?? null } };
+    this.dialog
+      .open<DeliveryNoteDialog, DeliveryNoteDialogData, DeliveryNote>(DeliveryNoteDialog, { data, width: '520px' })
+      .afterClosed()
+      .subscribe((created) => {
+        if (created) void this.router.navigate(['/delivery-notes', created.id, 'print']);
+      });
   }
 
   protected displayArticle(article: ArticleOption | string | null): string {

@@ -1,0 +1,250 @@
+<a matButton class="back-link" routerLink="/invoices">
+  <mat-icon>arrow_back</mat-icon>
+  {{ 'Invoices' | t }}
+</a>
+
+<header class="page-header">
+  <h1>{{ title() }}</h1>
+  @if (invoice(); as current) {
+    <div class="header-actions">
+      <a matButton="outlined" [routerLink]="['/invoices', current.id, 'print']" [queryParams]="{ print: true }">
+        <mat-icon>print</mat-icon>
+        {{ 'Print or save as PDF' | t }}
+      </a>
+      @if (canWrite()) {
+        <a matButton="outlined" routerLink="/credit-notes/new" [queryParams]="{ invoiceId: current.id }">
+          <mat-icon>assignment_return</mat-icon>
+          {{ 'Return articles' | t }}
+        </a>
+      }
+    </div>
+  }
+</header>
+
+@if (error(); as message) {
+  <p class="form-error" role="alert">{{ message | t }}</p>
+}
+
+@if (!loadFailed()) {
+  <form [formGroup]="form" (ngSubmit)="id() ? saveDetails() : create()" novalidate>
+    <section class="panel">
+      <h2>{{ 'Invoice' | t }}</h2>
+      <div class="form-grid">
+        @if (invoice(); as current) {
+          <div class="cell-stack customer">
+            <span class="muted">{{ 'Customer' | t }}</span>
+            <strong>{{ current.customer.name }}</strong>
+            @if (current.customer.taxNumber) {
+              <span class="muted">{{ 'Tax number (MF): {number}' | t: { number: current.customer.taxNumber } }}</span>
+            }
+          </div>
+        } @else {
+          <mat-form-field>
+            <mat-label>{{ 'Customer' | t }}</mat-label>
+            <mat-select formControlName="customerId">
+              @for (customer of customers(); track customer.id) {
+                <mat-option [value]="customer.id">{{ customer.name }}</mat-option>
+              }
+            </mat-select>
+            <mat-error>{{ form.controls.customerId.getError('server') ?? ('Choose a customer.' | t) }}</mat-error>
+          </mat-form-field>
+        }
+        <mat-form-field>
+          <mat-label>{{ 'Date' | t }}</mat-label>
+          <input matInput type="date" formControlName="invoiceDate" />
+          <mat-error>{{ form.controls.invoiceDate.getError('server') ?? ('Enter the invoice date.' | t) }}</mat-error>
+        </mat-form-field>
+      </div>
+      <mat-form-field class="full-width">
+        <mat-label>{{ 'Notes (optional)' | t }}</mat-label>
+        <textarea matInput formControlName="notes" rows="2"></textarea>
+        <mat-hint>{{ 'Printed on the invoice' | t }}</mat-hint>
+        <mat-error>
+          {{ form.controls.notes.getError('server') ?? ('Use {max} characters or fewer.' | t: { max: 1000 }) }}
+        </mat-error>
+      </mat-form-field>
+      @if (invoice() && canWrite()) {
+        <div class="form-actions">
+          <button matButton="tonal" type="submit" [disabled]="busy() || form.pristine">{{ 'Save' | t }}</button>
+        </div>
+      }
+    </section>
+
+    @if (invoice(); as current) {
+      <!-- An existing invoice: its orders, returns and payment. -->
+      <section class="panel">
+        <h2>{{ (current.orders.length === 1 ? '1 order' : '{count} orders') | t: { count: current.orders.length } }}</h2>
+        @for (order of current.orders; track order.id) {
+          <div class="order-block">
+            <p class="order-title">
+              @if (canReadOrders()) {
+                <a class="cell-link" [routerLink]="['/orders', order.id]">{{ orderNumber(order.id) }}</a>
+              } @else {
+                <strong>{{ orderNumber(order.id) }}</strong>
+              }
+              <span class="muted">
+                · {{ order.orderDate | date: 'mediumDate' }}
+                @if (order.deliveryNoteId) {
+                  · {{ deliveryNoteNumber(order.deliveryNoteId) }}
+                }
+              </span>
+              <span class="spacer"></span>
+              <span class="amount">{{ order.total | number: '1.3-3' }} {{ currency }}</span>
+            </p>
+            <ul class="order-lines">
+              @for (line of order.lines; track line.id) {
+                <li>
+                  <span><strong>{{ line.reference }}</strong> · {{ line.name }}</span>
+                  <span class="muted amount">
+                    {{ line.quantity | number }} × {{ line.unitPrice | number: '1.3-3' }}
+                  </span>
+                </li>
+              }
+            </ul>
+          </div>
+        }
+
+        @if (current.creditNotes.length) {
+          <h3 class="sub-title">{{ 'Return invoices' | t }}</h3>
+          <ul class="order-lines">
+            @for (note of current.creditNotes; track note.id) {
+              <li>
+                <a class="cell-link" [routerLink]="['/credit-notes', note.id, 'print']">{{ creditNoteNumber(note.id) }}</a>
+                <span class="muted">{{ note.creditNoteDate | date: 'mediumDate' }}</span>
+                <span class="spacer"></span>
+                <span class="amount">− {{ note.total | number: '1.3-3' }} {{ currency }}</span>
+              </li>
+            }
+          </ul>
+        }
+
+        <dl class="totals">
+          <dt>{{ 'Subtotal excl. VAT' | t }}</dt>
+          <dd>{{ current.subtotal | number: '1.3-3' }} {{ currency }}</dd>
+          <dt>
+            @if (current.vatRate !== null) {
+              {{ 'VAT {rate}%' | t: { rate: (current.vatRate * 100 | number: '1.0-2') } }}
+            } @else {
+              {{ 'VAT' | t }}
+            }
+          </dt>
+          <dd>{{ current.vatAmount | number: '1.3-3' }} {{ currency }}</dd>
+          <dt>{{ 'Stamp duty' | t }}</dt>
+          <dd>{{ current.stampDuty | number: '1.3-3' }} {{ currency }}</dd>
+          <dt class="grand">{{ 'Total incl. VAT' | t }}</dt>
+          <dd class="grand">{{ current.total | number: '1.3-3' }} {{ currency }}</dd>
+          @if (current.returnedTotal) {
+            <dt>{{ 'Returns' | t }}</dt>
+            <dd>− {{ current.returnedTotal | number: '1.3-3' }} {{ currency }}</dd>
+            <dt class="grand">{{ 'Net to pay' | t }}</dt>
+            <dd class="grand">{{ current.netTotal | number: '1.3-3' }} {{ currency }}</dd>
+          }
+        </dl>
+      </section>
+
+      <section class="panel">
+        <h2>{{ 'Payment' | t }}</h2>
+        <p class="payment-line">
+          <span class="status" [class]="paymentClass(current.paymentStatus)">{{ paymentLabel(current.paymentStatus) | t }}</span>
+          <span>{{ 'Paid: {amount}' | t: { amount: (current.amountPaid | number: '1.3-3') + ' ' + currency } }}</span>
+          @if (current.amountDue) {
+            <strong>{{ '{amount} still due' | t: { amount: (current.amountDue | number: '1.3-3') + ' ' + currency } }}</strong>
+          }
+          @if (current.refundDue) {
+            <strong class="over">
+              {{ '{amount} to refund to the customer' | t: { amount: (current.refundDue | number: '1.3-3') + ' ' + currency } }}
+            </strong>
+          }
+        </p>
+        <p class="muted">
+          {{
+            'Created {created} · Last changed {changed}'
+              | t: { created: (current.createdAt | date: 'medium'), changed: (current.updatedAt | date: 'medium') }
+          }}
+        </p>
+        @if (canWrite()) {
+          <div class="form-actions">
+            <button matButton="filled" type="button" (click)="editPayment()">
+              <mat-icon>payments</mat-icon>
+              {{ 'Record payment' | t }}
+            </button>
+            @if (current.canDelete) {
+              <button matButton type="button" (click)="delete()">
+                <mat-icon>delete</mat-icon>
+                {{ 'Delete' | t }}
+              </button>
+            } @else {
+              <span class="muted hint">
+                {{ 'An invoice with a payment recorded on it or a return invoice can no longer be deleted.' | t }}
+              </span>
+            }
+          </div>
+        }
+      </section>
+    } @else {
+      <!-- A new invoice: choose the customer's orders. -->
+      <section class="panel">
+        <h2>{{ 'Orders to invoice' | t }}</h2>
+        @if (form.controls.customerId.value == null) {
+          <p class="empty-state">{{ 'Choose a customer to see their orders not invoiced yet.' | t }}</p>
+        } @else if (billable(); as orders) {
+          @if (orders.length) {
+            <mat-checkbox [checked]="allSelected()" (change)="toggleAll($event.checked)">
+              {{ 'All orders not invoiced yet ({count})' | t: { count: orders.length } }}
+            </mat-checkbox>
+            <ul class="pick-list">
+              @for (order of orders; track order.id) {
+                <li>
+                  <mat-checkbox [checked]="selected().has(order.id)" (change)="toggle(order.id, $event.checked)">
+                    <span class="pick">
+                      <strong>{{ orderNumber(order.id) }}</strong>
+                      <span class="muted">
+                        {{ order.orderDate | date: 'mediumDate' }} ·
+                        {{ (order.lineCount === 1 ? '1 line' : '{count} lines') | t: { count: order.lineCount } }}
+                        @if (order.amountPaid) {
+                          · {{ 'Paid: {amount}' | t: { amount: (order.amountPaid | number: '1.3-3') } }}
+                        }
+                      </span>
+                    </span>
+                  </mat-checkbox>
+                  <span class="amount">{{ order.total | number: '1.3-3' }} {{ currency }}</span>
+                </li>
+              }
+            </ul>
+          } @else {
+            <p class="empty-state">{{ 'Every order of this customer is already invoiced.' | t }}</p>
+          }
+        }
+
+        <dl class="totals">
+          <dt>{{ 'Subtotal excl. VAT' | t }}</dt>
+          <dd>{{ draft().subtotal | number: '1.3-3' }} {{ currency }}</dd>
+          <dt>{{ 'VAT' | t }}</dt>
+          <dd>{{ draft().vatAmount | number: '1.3-3' }} {{ currency }}</dd>
+          <dt>{{ 'Stamp duty' | t }}</dt>
+          <dd>{{ stampDuty | number: '1.3-3' }} {{ currency }}</dd>
+          <dt class="grand">{{ 'Total incl. VAT' | t }}</dt>
+          <dd class="grand">{{ draft().total | number: '1.3-3' }} {{ currency }}</dd>
+          @if (draft().paid) {
+            <dt>{{ 'Already paid on the orders' | t }}</dt>
+            <dd>{{ draft().paid | number: '1.3-3' }} {{ currency }}</dd>
+            <dt>{{ 'Amount due' | t }}</dt>
+            <dd>{{ draft().due | number: '1.3-3' }} {{ currency }}</dd>
+          }
+        </dl>
+
+        <p class="muted">
+          {{ 'Once invoiced, the orders can no longer change, and payments are recorded on the invoice.' | t }}
+        </p>
+        <div class="form-actions">
+          <button matButton="filled" type="submit" [disabled]="busy()">{{ 'Create invoice' | t }}</button>
+          <button matButton="tonal" type="button" [disabled]="busy()" (click)="create(true)">
+            <mat-icon>print</mat-icon>
+            {{ 'Create and print' | t }}
+          </button>
+          <a matButton routerLink="/invoices">{{ 'Cancel' | t }}</a>
+        </div>
+      </section>
+    }
+  </form>
+}

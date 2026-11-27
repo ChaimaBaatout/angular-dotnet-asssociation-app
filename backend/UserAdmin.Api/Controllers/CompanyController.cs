@@ -12,7 +12,7 @@ namespace UserAdmin.Api.Controllers;
 public class CompanyController(IConfiguration configuration) : ControllerBase
 {
     [HttpGet]
-    [Authorize(Permissions.OrdersRead)]
+    [Authorize(Permissions.Any.PrintDocuments)]
     public CompanyDto Get()
     {
         var company = configuration.GetSection("Company");

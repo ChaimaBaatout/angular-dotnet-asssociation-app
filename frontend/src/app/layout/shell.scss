@@ -80,3 +80,74 @@
     }
   }
 }
+
+/* Orders, with an arrow on its right that shows or hides its sub-modules. */
+.nav-parent {
+  position: relative;
+
+  /* Room for the arrow, so the label never runs under it. */
+  > a {
+    padding-inline-end: 48px;
+  }
+}
+
+.nav-toggle {
+  position: absolute;
+  top: 50%;
+  inset-inline-end: 6px;
+  transform: translateY(-50%);
+  color: var(--mat-sys-on-surface-variant);
+
+  .mat-icon {
+    transition: transform 200ms ease;
+  }
+
+  &.open .mat-icon {
+    transform: rotate(180deg);
+  }
+}
+
+/* The sub-modules slide open; closed, they take no room and cannot be reached with the keyboard (inert). */
+.nav-children {
+  display: grid;
+  grid-template-rows: 0fr;
+  overflow: hidden;
+  /* Hidden once the slide has finished closing, and shown at once when opening. */
+  visibility: hidden;
+  transition:
+    grid-template-rows 200ms ease,
+    visibility 0s 200ms;
+
+  &.open {
+    grid-template-rows: 1fr;
+    visibility: visible;
+    transition:
+      grid-template-rows 200ms ease,
+      visibility 0s;
+  }
+
+  .nav-children-inner {
+    min-height: 0;
+    overflow: hidden;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-toggle .mat-icon,
+  .nav-children {
+    transition: none;
+  }
+}
+
+/* Sub-modules (delivery notes, invoices, return invoices) sit indented under Orders. */
+.nav-child {
+  margin-inline-start: 24px;
+  width: calc(100% - 24px);
+  --mat-list-list-item-one-line-container-height: 40px;
+
+  .mat-icon {
+    font-size: 20px;
+    width: 20px;
+    height: 20px;
+  }
+}

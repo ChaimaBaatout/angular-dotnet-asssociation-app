@@ -81,6 +81,13 @@ public static class Texts
         ["Purchases"] = "Achats",
         ["Inventory"] = "Inventaire",
         ["Dashboards"] = "Tableaux de bord",
+        ["Delivery notes"] = "Bons de livraison",
+        ["Invoices"] = "Factures",
+        ["View and print delivery notes"] = "Voir et imprimer les bons de livraison",
+        ["Create, edit and delete delivery notes"] = "Créer, modifier et supprimer des bons de livraison",
+        ["View and print invoices and return invoices"] = "Voir et imprimer les factures et les factures de retour",
+        ["Create and delete invoices and return invoices, and record their payments"] =
+            "Créer et supprimer des factures et des factures de retour, et enregistrer leurs paiements",
         ["View users"] = "Voir les utilisateurs",
         ["Create, edit and delete users"] = "Créer, modifier et supprimer des utilisateurs",
         ["View profiles"] = "Voir les profils",
@@ -156,6 +163,42 @@ public static class Texts
         ["A validated inventory cannot be deleted, because its counts are already in stock."] =
             "Un inventaire validé ne peut pas être supprimé, car ses comptages sont déjà appliqués au stock.",
         ["Count at least one article before validating."] = "Comptez au moins un article avant de valider.",
+
+        // Orders once delivered or invoiced
+        ["{0} is on invoice {1}, so it can no longer change."] =
+            "{0} figure sur la facture {1}, elle ne peut donc plus être modifiée.",
+        ["{0} has delivery note {1}. Delete the delivery note to change the order."] =
+            "{0} a le bon de livraison {1}. Supprimez le bon de livraison pour modifier la commande.",
+        ["{0} is on invoice {1}: record the payment on the invoice."] =
+            "{0} figure sur la facture {1}\u00a0: enregistrez le paiement sur la facture.",
+        ["{0} is on invoice {1}, so it cannot be deleted."] =
+            "{0} figure sur la facture {1}, elle ne peut donc pas être supprimée.",
+        ["{0} has delivery note {1}. Delete the delivery note first."] =
+            "{0} a le bon de livraison {1}. Supprimez d'abord le bon de livraison.",
+
+        // Delivery notes
+        ["This order does not exist."] = "Cette commande n'existe pas.",
+        ["Enter the delivery date."] = "Saisissez la date de livraison.",
+        ["{0} already has delivery note {1}."] = "{0} a déjà le bon de livraison {1}.",
+
+        // Invoices
+        ["Enter the invoice date."] = "Saisissez la date de la facture.",
+        ["Choose at least one order."] = "Choisissez au moins une commande.",
+        ["An order on this invoice no longer exists."] = "Une commande de cette facture n'existe plus.",
+        ["{0} belongs to another customer."] = "{0} appartient à un autre client.",
+        ["{0} is already on invoice {1}."] = "{0} figure déjà sur la facture {1}.",
+        ["{0} has return invoices. Delete them first."] =
+            "{0} a des factures de retour. Supprimez-les d'abord.",
+        ["A payment was recorded on {0}, so it cannot be deleted."] =
+            "Un paiement a été enregistré sur {0}, elle ne peut donc pas être supprimée.",
+
+        // Return invoices
+        ["Enter the return date."] = "Saisissez la date du retour.",
+        ["This invoice does not exist."] = "Cette facture n'existe pas.",
+        ["Choose at least one article to return."] = "Choisissez au moins un article à retourner.",
+        ["An article to return is not on this invoice."] = "Un article à retourner ne figure pas sur cette facture.",
+        ["{0} has already been returned in full."] = "{0} a déjà été entièrement retourné.",
+        ["Only {0} of {1} can still be returned."] = "Seulement {0} {1} peuvent encore être retournés.",
     };
 }
 

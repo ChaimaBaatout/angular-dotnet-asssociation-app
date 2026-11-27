@@ -29,7 +29,7 @@ public class CustomersController(AppDbContext db) : ControllerBase
 
     /// <summary>Names only, so anyone who can view orders can see and choose their customer.</summary>
     [HttpGet("options")]
-    [Authorize(Permissions.OrdersRead)]
+    [Authorize(Permissions.Any.PickCustomers)]
     public async Task<IReadOnlyList<ContactOptionDto>> Options() =>
         await db.Customers.AsNoTracking().OrderBy(c => c.Name)
             .Select(c => new ContactOptionDto(c.Id, c.Name)).ToListAsync();

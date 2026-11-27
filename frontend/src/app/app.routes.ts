@@ -79,6 +79,24 @@ export const routes: Routes = [
     loadComponent: () => import('./features/orders/order-print').then((m) => m.OrderPrint),
   },
   {
+    path: 'delivery-notes/:id/print',
+    canActivate: [authGuard, permissionGuard(Permissions.deliveriesRead)],
+    title: 'Print delivery note',
+    loadComponent: () => import('./features/billing/delivery-note-print').then((m) => m.DeliveryNotePrint),
+  },
+  {
+    path: 'invoices/:id/print',
+    canActivate: [authGuard, permissionGuard(Permissions.invoicesRead)],
+    title: 'Print invoice',
+    loadComponent: () => import('./features/billing/invoice-print').then((m) => m.InvoicePrint),
+  },
+  {
+    path: 'credit-notes/:id/print',
+    canActivate: [authGuard, permissionGuard(Permissions.invoicesRead)],
+    title: 'Print return invoice',
+    loadComponent: () => import('./features/billing/credit-note-print').then((m) => m.CreditNotePrint),
+  },
+  {
     path: '',
     canActivate: [authGuard],
     loadComponent: () => import('./layout/shell').then((m) => m.Shell),
@@ -111,6 +129,42 @@ export const routes: Routes = [
         canActivate: [permissionGuard(Permissions.ordersRead)],
         title: 'Order details',
         loadComponent: () => import('./features/orders/order-form').then((m) => m.OrderForm),
+      },
+      {
+        path: 'delivery-notes',
+        canActivate: [permissionGuard(Permissions.deliveriesRead)],
+        title: 'Delivery notes',
+        loadComponent: () => import('./features/billing/delivery-note-list').then((m) => m.DeliveryNoteList),
+      },
+      {
+        path: 'invoices',
+        canActivate: [permissionGuard(Permissions.invoicesRead)],
+        title: 'Invoices',
+        loadComponent: () => import('./features/billing/invoice-list').then((m) => m.InvoiceList),
+      },
+      {
+        path: 'invoices/new',
+        canActivate: [permissionGuard(Permissions.invoicesWrite)],
+        title: 'New invoice',
+        loadComponent: () => import('./features/billing/invoice-form').then((m) => m.InvoiceForm),
+      },
+      {
+        path: 'invoices/:id',
+        canActivate: [permissionGuard(Permissions.invoicesRead)],
+        title: 'Invoice details',
+        loadComponent: () => import('./features/billing/invoice-form').then((m) => m.InvoiceForm),
+      },
+      {
+        path: 'credit-notes',
+        canActivate: [permissionGuard(Permissions.invoicesRead)],
+        title: 'Return invoices',
+        loadComponent: () => import('./features/billing/credit-note-list').then((m) => m.CreditNoteList),
+      },
+      {
+        path: 'credit-notes/new',
+        canActivate: [permissionGuard(Permissions.invoicesWrite)],
+        title: 'New return invoice',
+        loadComponent: () => import('./features/billing/credit-note-form').then((m) => m.CreditNoteForm),
       },
       {
         path: 'purchases',

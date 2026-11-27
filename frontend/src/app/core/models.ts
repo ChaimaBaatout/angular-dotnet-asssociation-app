@@ -236,6 +236,19 @@ export function purchaseNumber(id: number): string {
   return `ACH-${String(id).padStart(5, '0')}`;
 }
 
+/** Billing document numbers are formed from the id too. They must match the API's Numbers class. */
+export function deliveryNoteNumber(id: number): string {
+  return `BL-${String(id).padStart(5, '0')}`;
+}
+
+export function invoiceNumber(id: number): string {
+  return `FAC-${String(id).padStart(5, '0')}`;
+}
+
+export function creditNoteNumber(id: number): string {
+  return `AV-${String(id).padStart(5, '0')}`;
+}
+
 /** The rate the API applies to new orders and purchases. Must match Payments.VatRate. */
 export const VAT_RATE = 0.19;
 
@@ -250,6 +263,8 @@ export interface OrderSummary {
   amountPaid: number;
   amountDue: number;
   createdAt: string;
+  invoiceId: number | null;
+  deliveryNoteId: number | null;
 }
 
 export interface OrderCustomer {
@@ -287,6 +302,10 @@ export interface Order {
   amountDue: number;
   createdAt: string;
   updatedAt: string;
+  /** Once invoiced, the order can no longer change and its payment is on the invoice. */
+  invoiceId: number | null;
+  /** While it has a delivery note, the order can no longer change. */
+  deliveryNoteId: number | null;
 }
 
 export interface SavePaymentRequest {
@@ -497,4 +516,184 @@ export const Permissions = {
   inventoryRead: 'inventory.read',
   inventoryWrite: 'inventory.write',
   supplyDashboard: 'dashboard.supply',
+  deliveriesRead: 'deliveries.read',
+  deliveriesWrite: 'deliveries.write',
+  invoicesRead: 'invoices.read',
+  invoicesWrite: 'invoices.write',
 } as const;
+
+/** An order to choose for a delivery note or an invoice. */
+export interface OrderOption {
+  id: number;
+  orderDate: string;
+  customerId: number | null;
+  customerName: string | null;
+  lineCount: number;
+  subtotal: number;
+  vatAmount: number;
+  total: number;
+  amountPaid: number;
+}
+
+export interface DeliveryNoteSummary {
+  id: number;
+  deliveryDate: string;
+  orderId: number;
+  orderDate: string;
+  customerId: number | null;
+  customerName: string | null;
+  lineCount: number;
+  quantity: number;
+  invoiceId: number | null;
+}
+
+export interface DeliveryNote {
+  id: number;
+  deliveryDate: string;
+  deliveryAddress: string | null;
+  notes: string | null;
+  order: Order;
+  createdAt: string;
+}
+
+/** orderId is only read when creating. */
+export interface SaveDeliveryNoteRequest {
+  orderId: number;
+  deliveryDate: string;
+  deliveryAddress: string | null;
+  notes: string | null;
+}
+
+export interface BillingQuery {
+  search?: string;
+  customerId?: number | null;
+  page: number;
+  pageSize: number;
+}
+
+export interface InvoiceQuery extends BillingQuery {
+  paymentStatus?: PaymentStatus | null;
+}
+
+export interface InvoiceSummary {
+  id: number;
+  invoiceDate: string;
+  customerId: number;
+  customerName: string;
+  orderCount: number;
+  total: number;
+  returnedTotal: number;
+  netTotal: number;
+  paymentStatus: PaymentStatus;
+  amountPaid: number;
+  amountDue: number;
+  refundDue: number;
+  creditNoteCount: number;
+}
+
+export interface InvoiceOrder {
+  id: number;
+  orderDate: string;
+  lines: OrderLine[];
+  vatRate: number;
+  subtotal: number;
+  vatAmount: number;
+  total: number;
+  deliveryNoteId: number | null;
+}
+
+export interface Invoice {
+  id: number;
+  invoiceDate: string;
+  customer: OrderCustomer;
+  notes: string | null;
+  orders: InvoiceOrder[];
+  creditNotes: { id: number; creditNoteDate: string; total: number }[];
+  /** Null when the orders were made at different rates. */
+  vatRate: number | null;
+  subtotal: number;
+  vatAmount: number;
+  stampDuty: number;
+  total: number;
+  returnedTotal: number;
+  /** What the customer owes in all, once returns are taken off. */
+  netTotal: number;
+  paymentStatus: PaymentStatus;
+  amountPaid: number;
+  amountDue: number;
+  /** Paid beyond the net total, owed back to the customer. */
+  refundDue: number;
+  canDelete: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateInvoiceRequest {
+  customerId: number;
+  invoiceDate: string;
+  notes: string | null;
+  orderIds: number[];
+}
+
+export interface UpdateInvoiceRequest {
+  invoiceDate: string;
+  notes: string | null;
+}
+
+/** The stamp duty (timbre fiscal) the API adds to new invoices. Must match InvoicesController.DefaultStampDuty. */
+export const STAMP_DUTY = 1;
+
+export interface ReturnableLine {
+  orderLineId: number;
+  orderId: number;
+  reference: string;
+  name: string;
+  sold: number;
+  returned: number;
+  returnable: number;
+  unitPrice: number;
+  vatRate: number;
+}
+
+export interface CreditNoteSummary {
+  id: number;
+  creditNoteDate: string;
+  invoiceId: number;
+  customerId: number;
+  customerName: string;
+  lineCount: number;
+  total: number;
+}
+
+export interface CreditNoteLine {
+  id: number;
+  orderLineId: number;
+  reference: string;
+  name: string;
+  quantity: number;
+  unitPrice: number;
+  vatRate: number;
+  lineTotal: number;
+}
+
+export interface CreditNote {
+  id: number;
+  creditNoteDate: string;
+  invoiceId: number;
+  invoiceDate: string;
+  customer: OrderCustomer;
+  reason: string | null;
+  lines: CreditNoteLine[];
+  vatRate: number | null;
+  subtotal: number;
+  vatAmount: number;
+  total: number;
+  createdAt: string;
+}
+
+export interface CreateCreditNoteRequest {
+  invoiceId: number;
+  creditNoteDate: string;
+  reason: string | null;
+  lines: { orderLineId: number; quantity: number }[];
+}

@@ -16,18 +16,67 @@
           <h3 matSubheader class="nav-section">{{ section.title | t }}</h3>
         }
         @for (item of section.items; track item.link) {
-          <a
-            mat-list-item
-            [routerLink]="item.link"
-            routerLinkActive
-            [routerLinkActiveOptions]="{ exact: item.exact }"
-            #active="routerLinkActive"
-            [activated]="active.isActive"
-            (click)="isCompact() && drawer.close()"
-          >
-            <mat-icon matListItemIcon>{{ item.icon }}</mat-icon>
-            <span matListItemTitle>{{ item.label | t }}</span>
-          </a>
+          @if (item.children) {
+            <div class="nav-parent">
+              <!-- While closed, the parent shows as current when one of its sub-modules is open. -->
+              <a
+                mat-list-item
+                [routerLink]="item.link"
+                routerLinkActive
+                [routerLinkActiveOptions]="{ exact: item.exact }"
+                #active="routerLinkActive"
+                [activated]="active.isActive || (!ordersOpen() && childActive(item))"
+                (click)="isCompact() && drawer.close()"
+              >
+                <mat-icon matListItemIcon>{{ item.icon }}</mat-icon>
+                <span matListItemTitle>{{ item.label | t }}</span>
+              </a>
+              <button
+                matIconButton
+                type="button"
+                class="nav-toggle"
+                [class.open]="ordersOpen()"
+                [attr.aria-expanded]="ordersOpen()"
+                aria-controls="nav-orders-children"
+                [attr.aria-label]="(ordersOpen() ? 'Hide the sub-modules of {name}' : 'Show the sub-modules of {name}') | t: { name: (item.label | t) }"
+                (click)="toggleOrders()"
+              >
+                <mat-icon>expand_more</mat-icon>
+              </button>
+            </div>
+            <div id="nav-orders-children" class="nav-children" [class.open]="ordersOpen()" [attr.inert]="ordersOpen() ? null : ''">
+              <div class="nav-children-inner">
+              @for (child of item.children; track child.link) {
+                <a
+                  mat-list-item
+                  class="nav-child"
+                  [routerLink]="child.link"
+                  routerLinkActive
+                  [routerLinkActiveOptions]="{ exact: child.exact }"
+                  #childActiveLink="routerLinkActive"
+                  [activated]="childActiveLink.isActive"
+                  (click)="isCompact() && drawer.close()"
+                >
+                  <mat-icon matListItemIcon>{{ child.icon }}</mat-icon>
+                  <span matListItemTitle>{{ child.label | t }}</span>
+                </a>
+              }
+              </div>
+            </div>
+          } @else {
+            <a
+              mat-list-item
+              [routerLink]="item.link"
+              routerLinkActive
+              [routerLinkActiveOptions]="{ exact: item.exact }"
+              #active="routerLinkActive"
+              [activated]="active.isActive"
+              (click)="isCompact() && drawer.close()"
+            >
+              <mat-icon matListItemIcon>{{ item.icon }}</mat-icon>
+              <span matListItemTitle>{{ item.label | t }}</span>
+            </a>
+          }
         }
       }
     </mat-nav-list>
