@@ -15,6 +15,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Supplier> Suppliers => Set<Supplier>();
     public DbSet<Customer> Customers => Set<Customer>();
     public DbSet<Article> Articles => Set<Article>();
+    public DbSet<ArticleImage> ArticleImages => Set<ArticleImage>();
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<OrderLine> OrderLines => Set<OrderLine>();
     public DbSet<Purchase> Purchases => Set<Purchase>();
@@ -94,6 +95,15 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.HasIndex(a => a.Name);
             e.HasOne(a => a.Supplier).WithMany(s => s.Articles).HasForeignKey(a => a.SupplierId)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        model.Entity<ArticleImage>(e =>
+        {
+            e.Property(i => i.ContentType).HasMaxLength(20);
+            e.Property(i => i.ThumbnailContentType).HasMaxLength(20);
+            e.HasIndex(i => new { i.ArticleId, i.Position });
+            e.HasOne<Article>().WithMany(a => a.Images).HasForeignKey(i => i.ArticleId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         model.Entity<Order>(e =>

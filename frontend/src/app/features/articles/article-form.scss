@@ -1,0 +1,113 @@
+.photo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tile {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--mat-sys-outline-variant);
+}
+
+.photo,
+.photo-button,
+.add-tile {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+img.photo {
+  object-fit: contain;
+  background: #fff;
+}
+
+.photo-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+
+  &:focus-visible {
+    outline: 3px solid var(--mat-sys-primary);
+    outline-offset: -3px;
+  }
+}
+
+.main-badge {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--mat-sys-primary);
+  color: var(--mat-sys-on-primary);
+  font: var(--mat-sys-label-small);
+}
+
+/* Over the photo's bottom edge, on a dark band so they show on any picture. */
+.tile-actions {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  justify-content: flex-end;
+  padding: 2px;
+  background: linear-gradient(transparent, rgb(0 0 0 / 65%));
+
+  button {
+    color: #fff;
+  }
+}
+
+.uploading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(0 0 0 / 45%);
+}
+
+.add-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 2px dashed var(--mat-sys-outline);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--mat-sys-primary);
+  font: var(--mat-sys-label-large);
+  cursor: pointer;
+
+  &:hover:not(:disabled),
+  &:focus-visible {
+    background: var(--mat-sys-surface-container-high);
+  }
+
+  &:disabled {
+    cursor: progress;
+  }
+}
+
+.tile:has(.add-tile) {
+  border: 0;
+}
+
+.hint {
+  margin: 12px 0 0;
+}
+
+@media (max-width: 599.98px) {
+  .photo-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}

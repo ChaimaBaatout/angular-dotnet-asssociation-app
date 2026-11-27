@@ -98,6 +98,48 @@ namespace UserAdmin.Api.Data.Migrations
                     b.ToTable("Articles");
                 });
 
+            modelBuilder.Entity("UserAdmin.Api.Domain.ArticleImage", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ArticleId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<byte[]>("Data")
+                        .IsRequired()
+                        .HasColumnType("varbinary(max)");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("Thumbnail")
+                        .IsRequired()
+                        .HasColumnType("varbinary(max)");
+
+                    b.Property<string>("ThumbnailContentType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ArticleId", "Position");
+
+                    b.ToTable("ArticleImages");
+                });
+
             modelBuilder.Entity("UserAdmin.Api.Domain.CreditNote", b =>
                 {
                     b.Property<int>("Id")
@@ -922,6 +964,15 @@ namespace UserAdmin.Api.Data.Migrations
                     b.Navigation("Supplier");
                 });
 
+            modelBuilder.Entity("UserAdmin.Api.Domain.ArticleImage", b =>
+                {
+                    b.HasOne("UserAdmin.Api.Domain.Article", null)
+                        .WithMany("Images")
+                        .HasForeignKey("ArticleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("UserAdmin.Api.Domain.CreditNote", b =>
                 {
                     b.HasOne("UserAdmin.Api.Domain.Invoice", "Invoice")
@@ -1088,6 +1139,11 @@ namespace UserAdmin.Api.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("UserAdmin.Api.Domain.Article", b =>
+                {
+                    b.Navigation("Images");
                 });
 
             modelBuilder.Entity("UserAdmin.Api.Domain.CreditNote", b =>

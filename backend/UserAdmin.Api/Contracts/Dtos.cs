@@ -142,7 +142,8 @@ public record ArticleDto(
     bool IsLowStock,
     bool IsActive,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt,
+    IReadOnlyList<int> ImageIds);
 
 public record SaveArticleRequest(
     [Required, StringLength(50)] string Reference,

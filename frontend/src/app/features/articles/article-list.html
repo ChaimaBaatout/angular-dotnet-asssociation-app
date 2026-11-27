@@ -1,11 +1,26 @@
 <header class="page-header">
   <h1>{{ 'Articles' | t }}</h1>
-  @if (canWrite()) {
-    <a matButton="filled" routerLink="new">
-      <mat-icon>add</mat-icon>
-      {{ 'New article' | t }}
-    </a>
-  }
+  <div class="header-actions">
+    <mat-button-toggle-group
+      hideSingleSelectionIndicator
+      [value]="view()"
+      (change)="setView($event.value)"
+      [attr.aria-label]="'Display' | t"
+    >
+      <mat-button-toggle value="grid" [aria-label]="'Cards' | t" [title]="'Cards' | t">
+        <mat-icon>grid_view</mat-icon>
+      </mat-button-toggle>
+      <mat-button-toggle value="table" [aria-label]="'Table' | t" [title]="'Table' | t">
+        <mat-icon>view_list</mat-icon>
+      </mat-button-toggle>
+    </mat-button-toggle-group>
+    @if (canWrite()) {
+      <a matButton="filled" routerLink="new">
+        <mat-icon>add</mat-icon>
+        {{ 'New article' | t }}
+      </a>
+    }
+  </div>
 </header>
 
 <form class="filters" [formGroup]="filters">
@@ -54,6 +69,84 @@
   <p class="form-error" role="alert">{{ message | t }}</p>
 }
 
+@if (view() === 'grid') {
+  <div class="grid-panel">
+    @if (loading()) {
+      <mat-progress-bar mode="indeterminate" />
+    }
+    <ul class="card-grid" [attr.aria-label]="'Articles' | t">
+      @for (article of articles(); track article.id) {
+        <li class="card" [class.inactive]="!article.isActive">
+          <!-- The photo repeats the name's link for pointer users; keyboard and screen readers use the name. -->
+          <a class="card-photo" [routerLink]="[article.id]" tabindex="-1" aria-hidden="true">
+            <app-article-photo [imageId]="article.imageIds[0]" />
+            @if (article.imageIds.length > 1) {
+              <span class="photo-count">
+                <mat-icon>photo_library</mat-icon>
+                {{ article.imageIds.length }}
+              </span>
+            }
+            @if (!article.isActive) {
+              <span class="inactive-badge">{{ 'Inactive' | t }}</span>
+            }
+          </a>
+          <div class="card-body">
+            <div class="card-title-row">
+              <a class="cell-link card-title" [routerLink]="[article.id]">{{ article.name }}</a>
+              <button
+                matIconButton
+                class="card-menu"
+                [matMenuTriggerFor]="cardMenu"
+                [attr.aria-label]="'Actions for {name}' | t: { name: article.reference }"
+              >
+                <mat-icon>more_vert</mat-icon>
+              </button>
+              <mat-menu #cardMenu="matMenu" xPosition="before">
+                <a mat-menu-item [routerLink]="[article.id]">
+                  <mat-icon>{{ canWrite() ? 'edit' : 'visibility' }}</mat-icon>
+                  <span>{{ (canWrite() ? 'Edit' : 'View') | t }}</span>
+                </a>
+                @if (canWrite()) {
+                  <button mat-menu-item (click)="delete(article)">
+                    <mat-icon>delete</mat-icon>
+                    <span>{{ 'Delete' | t }}</span>
+                  </button>
+                }
+              </mat-menu>
+            </div>
+            <span class="muted wrap">
+              {{ article.reference }}{{ article.brand ? ' · ' + article.brand : '' }}
+            </span>
+            <div class="card-foot">
+              <strong class="price">{{ article.salePrice | number: '1.3-3' }} {{ currency }}</strong>
+              @if (article.quantity === 0) {
+                <span class="status warn">{{ 'Out of stock' | t }}</span>
+              } @else {
+                <span class="stock">
+                  {{ '{count} in stock' | t: { count: (article.quantity | number) } }}
+                  @if (article.isLowStock) {
+                    <span class="status low">{{ 'Low' | t }}</span>
+                  }
+                </span>
+              }
+            </div>
+          </div>
+        </li>
+      }
+    </ul>
+    @if (!loading() && articles().length === 0 && !error()) {
+      <p class="empty-state">{{ 'No articles match these filters.' | t }}</p>
+    }
+    <mat-paginator
+      [length]="total()"
+      [pageIndex]="page()"
+      [pageSize]="pageSize()"
+      [pageSizeOptions]="[12, 24, 48, 96]"
+      (page)="onPage($event)"
+      [attr.aria-label]="'Article pages' | t"
+    />
+  </div>
+} @else {
 <div class="table-panel">
   @if (loading()) {
     <mat-progress-bar mode="indeterminate" />
@@ -63,12 +156,15 @@
     <ng-container matColumnDef="article">
       <th mat-header-cell *matHeaderCellDef>{{ 'Article' | t }}</th>
       <td mat-cell *matCellDef="let article" data-label="">
-        <div class="cell-stack">
-          <a class="cell-link" [routerLink]="[article.id]">{{ article.name }}</a>
-          <span class="muted wrap">
-            {{ article.reference }}{{ article.brand ? ' · ' + article.brand : ''
-            }}{{ article.isActive ? '' : ' · ' + ('Inactive' | t) }}
-          </span>
+        <div class="with-thumb">
+          <app-article-photo class="thumb" [imageId]="article.imageIds[0]" />
+          <div class="cell-stack">
+            <a class="cell-link" [routerLink]="[article.id]">{{ article.name }}</a>
+            <span class="muted wrap">
+              {{ article.reference }}{{ article.brand ? ' · ' + article.brand : ''
+              }}{{ article.isActive ? '' : ' · ' + ('Inactive' | t) }}
+            </span>
+          </div>
         </div>
       </td>
     </ng-container>
@@ -138,8 +234,9 @@
     [length]="total()"
     [pageIndex]="page()"
     [pageSize]="pageSize()"
-    [pageSizeOptions]="[10, 20, 50, 100]"
+    [pageSizeOptions]="[12, 24, 48, 96]"
     (page)="onPage($event)"
     [attr.aria-label]="'Article pages' | t"
   />
 </div>
+}

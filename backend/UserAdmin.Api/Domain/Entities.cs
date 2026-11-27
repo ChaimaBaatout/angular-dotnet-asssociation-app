@@ -148,6 +148,28 @@ public class Article
     public bool IsActive { get; set; } = true;
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+
+    /// <summary>Photos in display order. The first is the main photo, shown in lists.</summary>
+    public List<ArticleImage> Images { get; set; } = [];
+}
+
+/// <summary>
+/// A photo of an article, with a small copy for lists. Stored in the database so it survives redeployments. Never
+/// changes once saved, so it can be cached for good.
+/// </summary>
+public class ArticleImage
+{
+    public int Id { get; set; }
+    public int ArticleId { get; set; }
+
+    /// <summary>0 for the main photo, then 1, 2...</summary>
+    public int Position { get; set; }
+
+    public required string ContentType { get; set; }
+    public required byte[] Data { get; set; }
+    public required string ThumbnailContentType { get; set; }
+    public required byte[] Thumbnail { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<PaymentStatus>))]

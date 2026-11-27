@@ -86,6 +86,89 @@
     </section>
 
     <section class="panel">
+      <h2>{{ 'Photos' | t }}</h2>
+      @if (photoError(); as message) {
+        <p class="mismatch" role="alert">{{ message }}</p>
+      }
+      <ul class="photo-grid" [attr.aria-label]="'Photos' | t" (dragover)="$event.preventDefault()" (drop)="onDrop($event)">
+        @for (tile of photos(); track tileKey(tile); let i = $index) {
+          <li class="tile">
+            @if (tile.kind === 'saved') {
+              <button
+                type="button"
+                class="photo-button"
+                [attr.aria-label]="'View photo {n}' | t: { n: i + 1 }"
+                (click)="viewPhoto(i)"
+              >
+                <app-article-photo class="photo" [imageId]="tile.id" />
+              </button>
+            } @else {
+              <img class="photo" [src]="tile.url" alt="" />
+              @if (tile.uploading) {
+                <span class="uploading" role="status" [attr.aria-label]="'Sending the photo' | t">
+                  <mat-spinner diameter="32" />
+                </span>
+              }
+            }
+            @if (i === 0) {
+              <span class="main-badge">{{ 'Main photo' | t }}</span>
+            }
+            @if (canWrite() && !(tile.kind === 'pending' && tile.uploading)) {
+              <div class="tile-actions">
+                @if (i > 0) {
+                  <button
+                    matIconButton
+                    type="button"
+                    [attr.aria-label]="'Make photo {n} the main photo' | t: { n: i + 1 }"
+                    (click)="makeMain(i)"
+                  >
+                    <mat-icon>star</mat-icon>
+                  </button>
+                }
+                <button matIconButton type="button" [attr.aria-label]="'Remove photo {n}' | t: { n: i + 1 }" (click)="removePhoto(i)">
+                  <mat-icon>delete</mat-icon>
+                </button>
+              </div>
+            }
+          </li>
+        }
+        @if (canWrite() && photos().length < maxPhotos) {
+          <li class="tile">
+            <button type="button" class="add-tile" [disabled]="!canAddPhotos()" (click)="fileInput.click()">
+              @if (preparing()) {
+                <mat-spinner diameter="28" />
+              } @else {
+                <mat-icon>add_a_photo</mat-icon>
+              }
+              <span>{{ 'Add photos' | t }}</span>
+            </button>
+            <input
+              #fileInput
+              type="file"
+              accept="image/*"
+              multiple
+              hidden
+              (change)="addPhotos(fileInput.files); fileInput.value = ''"
+            />
+          </li>
+        }
+      </ul>
+      @if (!canWrite() && photos().length === 0) {
+        <p class="muted">{{ 'No photos.' | t }}</p>
+      }
+      @if (canWrite()) {
+        <p class="muted hint">
+          {{
+            (article()
+              ? 'Up to {max} photos, saved as soon as they are added. The first one is shown in the list of articles.'
+              : 'Up to {max} photos, sent when the article is created. The first one is shown in the list of articles.')
+              | t: { max: maxPhotos }
+          }}
+        </p>
+      }
+    </section>
+
+    <section class="panel">
       <h2>{{ 'Prices and stock' | t }}</h2>
       <div class="form-grid">
         <mat-form-field>

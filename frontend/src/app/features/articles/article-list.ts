@@ -3,6 +3,7 @@ import { Component, computed, inject, input, OnInit, signal } from '@angular/cor
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -21,6 +22,18 @@ import { errorMessage } from '../../core/errors';
 import { I18n, TranslatePipe } from '../../core/i18n';
 import { Article, ContactOption, CURRENCY, Permissions } from '../../core/models';
 import { ConfirmDialog, ConfirmDialogData } from '../../shared/dialogs';
+import { ArticlePhoto } from './photos';
+
+type ArticleView = 'grid' | 'table';
+const VIEW_KEY = 'articles.view';
+
+function readView(): ArticleView {
+  try {
+    return localStorage.getItem(VIEW_KEY) === 'table' ? 'table' : 'grid';
+  } catch {
+    return 'grid';
+  }
+}
 
 @Component({
   selector: 'app-article-list',
@@ -34,14 +47,17 @@ import { ConfirmDialog, ConfirmDialogData } from '../../shared/dialogs';
     MatInputModule,
     MatSelectModule,
     MatButtonModule,
+    MatButtonToggleModule,
     MatIconModule,
     MatMenuModule,
     MatDialogModule,
     MatSnackBarModule,
     MatProgressBarModule,
+    ArticlePhoto,
     TranslatePipe,
   ],
   templateUrl: './article-list.html',
+  styleUrl: './article-list.scss',
   styles: `
     .filters {
       display: grid;
@@ -92,7 +108,10 @@ export class ArticleList implements OnInit {
   protected readonly articles = signal<Article[]>([]);
   protected readonly total = signal(0);
   protected readonly page = signal(0);
-  protected readonly pageSize = signal(20);
+  /** 24 fills rows of 2, 3, 4 or 6 cards. */
+  protected readonly pageSize = signal(24);
+  /** Cards side by side, or the table. Remembered on this browser. */
+  protected readonly view = signal<ArticleView>(readView());
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
   protected readonly categories = signal<string[]>([]);
@@ -136,6 +155,15 @@ export class ArticleList implements OnInit {
     this.reload$.next();
     this.api.categories().subscribe((categories) => this.categories.set(categories));
     this.contactsApi.supplierOptions().subscribe((suppliers) => this.suppliers.set(suppliers));
+  }
+
+  protected setView(view: ArticleView): void {
+    this.view.set(view);
+    try {
+      localStorage.setItem(VIEW_KEY, view);
+    } catch {
+      // Private windows may refuse storage; the view just is not remembered.
+    }
   }
 
   protected onPage(event: PageEvent): void {

@@ -177,6 +177,27 @@ export class ArticlesApi {
   delete(id: number) {
     return this.http.delete<void>(`/api/articles/${id}`);
   }
+
+  /** A photo, or its small copy for lists. Fetched as data because the API needs the sign-in token. */
+  image(imageId: number, thumbnail: boolean) {
+    return this.http.get(`/api/articles/images/${imageId}`, { params: { thumbnail }, responseType: 'blob' });
+  }
+
+  /** Adds a photo, already resized, with its small copy. */
+  addImage(id: number, image: Blob, thumbnail: Blob) {
+    const form = new FormData();
+    form.append('image', image, 'photo');
+    form.append('thumbnail', thumbnail, 'thumbnail');
+    return this.http.post<Article>(`/api/articles/${id}/images`, form);
+  }
+
+  makeMainImage(id: number, imageId: number) {
+    return this.http.put<Article>(`/api/articles/${id}/images/${imageId}/main`, null);
+  }
+
+  deleteImage(id: number, imageId: number) {
+    return this.http.delete<Article>(`/api/articles/${id}/images/${imageId}`);
+  }
 }
 
 /** Suppliers and customers, which share the same details and endpoints. */

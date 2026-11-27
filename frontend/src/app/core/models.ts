@@ -159,7 +159,12 @@ export interface Article {
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
+  /** Photos in display order; the first is the main one. */
+  imageIds: number[];
 }
+
+/** Must match ArticlesController.MaxImages. */
+export const MAX_ARTICLE_IMAGES = 6;
 
 export interface SaveArticleRequest {
   reference: string;

@@ -149,6 +149,13 @@ public static class Texts
             "Un paiement partiel doit être supérieur à 0 et inférieur au total de {0:0.000}.",
         ["Your company"] = "Votre société",
 
+        // Article photos
+        ["An article can have up to {0} photos. Remove one first."] =
+            "Un article peut avoir jusqu'à {0} photos. Supprimez-en une d'abord.",
+        ["Choose a photo."] = "Choisissez une photo.",
+        ["The photo is too large."] = "La photo est trop lourde.",
+        ["Use a JPEG, PNG or WebP photo."] = "Utilisez une photo JPEG, PNG ou WebP.",
+
         // Purchases
         ["Enter the purchase date."] = "Saisissez la date de l'achat.",
         ["Choose a supplier."] = "Choisissez un fournisseur.",

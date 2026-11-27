@@ -155,6 +155,127 @@ public class ArticlesController(AppDbContext db) : ControllerBase
         return NoContent();
     }
 
+    /// <summary>A photo, or its small copy for lists. Each photo id always has the same content, so browsers keep it.</summary>
+    [HttpGet("images/{imageId:int}")]
+    [Authorize(Permissions.ArticlesRead)]
+    public async Task<IActionResult> Image(int imageId, bool thumbnail = false)
+    {
+        var image = thumbnail
+            ? await db.ArticleImages.AsNoTracking().Where(i => i.Id == imageId)
+                .Select(i => new { Type = i.ThumbnailContentType, Bytes = i.Thumbnail }).SingleOrDefaultAsync()
+            : await db.ArticleImages.AsNoTracking().Where(i => i.Id == imageId)
+                .Select(i => new { Type = i.ContentType, Bytes = i.Data }).SingleOrDefaultAsync();
+        if (image is null) return NotFound();
+        Response.Headers.CacheControl = "private, max-age=31536000, immutable";
+        return File(image.Bytes, image.Type);
+    }
+
+    /// <summary>
+    /// Adds a photo at the end. The browser sends it already resized, with a small copy for lists. Only JPEG, PNG and
+    /// WebP are taken, recognised from their content rather than from what the browser claims.
+    /// </summary>
+    [HttpPost("{id:int}/images")]
+    [Authorize(Permissions.ArticlesWrite)]
+    [RequestSizeLimit(MaxImageBytes + MaxThumbnailBytes + 64 * 1024)]
+    public async Task<ActionResult<ArticleDto>> AddImage(int id, IFormFile? image, IFormFile? thumbnail)
+    {
+        if (!await db.Articles.AnyAsync(a => a.Id == id)) return NotFound();
+
+        var data = await ReadImageAsync(image, MaxImageBytes, nameof(image));
+        var small = await ReadImageAsync(thumbnail, MaxThumbnailBytes, nameof(thumbnail));
+        if (!ModelState.IsValid) return ValidationProblem(ModelState);
+
+        var count = await db.ArticleImages.CountAsync(i => i.ArticleId == id);
+        if (count >= MaxImages)
+        {
+            return Conflict(new ProblemDetails
+            {
+                Status = StatusCodes.Status409Conflict,
+                Title = "Conflict",
+                Detail = T("An article can have up to {0} photos. Remove one first.", MaxImages),
+            });
+        }
+
+        db.ArticleImages.Add(new ArticleImage
+        {
+            ArticleId = id,
+            Position = count,
+            ContentType = data!.Value.Type,
+            Data = data.Value.Bytes,
+            ThumbnailContentType = small!.Value.Type,
+            Thumbnail = small.Value.Bytes,
+        });
+        await db.SaveChangesAsync();
+        return await ToDto(db.Articles.AsNoTracking().Where(a => a.Id == id)).SingleAsync();
+    }
+
+    /// <summary>Makes the photo the main one, shown in lists. The others keep their order after it.</summary>
+    [HttpPut("{id:int}/images/{imageId:int}/main")]
+    [Authorize(Permissions.ArticlesWrite)]
+    public async Task<ActionResult<ArticleDto>> MakeMainImage(int id, int imageId)
+    {
+        var images = await db.ArticleImages.Where(i => i.ArticleId == id).OrderBy(i => i.Position).ToListAsync();
+        var main = images.SingleOrDefault(i => i.Id == imageId);
+        if (main is null) return NotFound();
+
+        images.Remove(main);
+        images.Insert(0, main);
+        for (var position = 0; position < images.Count; position++) images[position].Position = position;
+        await db.SaveChangesAsync();
+        return await ToDto(db.Articles.AsNoTracking().Where(a => a.Id == id)).SingleAsync();
+    }
+
+    [HttpDelete("{id:int}/images/{imageId:int}")]
+    [Authorize(Permissions.ArticlesWrite)]
+    public async Task<ActionResult<ArticleDto>> DeleteImage(int id, int imageId)
+    {
+        var images = await db.ArticleImages.Where(i => i.ArticleId == id).OrderBy(i => i.Position).ToListAsync();
+        var removed = images.SingleOrDefault(i => i.Id == imageId);
+        if (removed is null) return NotFound();
+
+        db.ArticleImages.Remove(removed);
+        images.Remove(removed);
+        for (var position = 0; position < images.Count; position++) images[position].Position = position;
+        await db.SaveChangesAsync();
+        return await ToDto(db.Articles.AsNoTracking().Where(a => a.Id == id)).SingleAsync();
+    }
+
+    public const int MaxImages = 6;
+    public const int MaxImageBytes = 3 * 1024 * 1024;
+    public const int MaxThumbnailBytes = 512 * 1024;
+
+    /// <summary>The file's bytes and real type, or null with a model error when it is missing, too big or not a picture.</summary>
+    private async Task<(string Type, byte[] Bytes)?> ReadImageAsync(IFormFile? file, int maxBytes, string field)
+    {
+        if (file is null || file.Length == 0)
+        {
+            ModelState.AddModelError(field, T("Choose a photo."));
+            return null;
+        }
+        if (file.Length > maxBytes)
+        {
+            ModelState.AddModelError(field, T("The photo is too large."));
+            return null;
+        }
+        using var buffer = new MemoryStream();
+        await file.CopyToAsync(buffer);
+        var bytes = buffer.ToArray();
+        var type = ImageType(bytes);
+        if (type is null)
+        {
+            ModelState.AddModelError(field, T("Use a JPEG, PNG or WebP photo."));
+            return null;
+        }
+        return (type, bytes);
+    }
+
+    private static string? ImageType(byte[] b) =>
+        b.Length >= 12 && b[0] == 0xFF && b[1] == 0xD8 && b[2] == 0xFF ? "image/jpeg"
+        : b.Length >= 12 && b[0] == 0x89 && b[1] == 0x50 && b[2] == 0x4E && b[3] == 0x47 ? "image/png"
+        : b.Length >= 12 && b[0] == 'R' && b[1] == 'I' && b[2] == 'F' && b[3] == 'F'
+            && b[8] == 'W' && b[9] == 'E' && b[10] == 'B' && b[11] == 'P' ? "image/webp"
+        : null;
+
     private async Task<ActionResult?> CheckSupplierAsync(int? supplierId)
     {
         if (supplierId is null || await db.Suppliers.AnyAsync(s => s.Id == supplierId)) return null;
@@ -192,5 +313,6 @@ public class ArticlesController(AppDbContext db) : ControllerBase
         query.Select(a => new ArticleDto(
             a.Id, a.Reference, a.Name, a.Brand, a.Category, a.Compatibility, a.Description, a.Location,
             a.SupplierId, a.Supplier != null ? a.Supplier.Name : null, a.PurchasePrice, a.SalePrice,
-            a.Quantity, a.MinimumStock, a.Quantity <= a.MinimumStock, a.IsActive, a.CreatedAt, a.UpdatedAt));
+            a.Quantity, a.MinimumStock, a.Quantity <= a.MinimumStock, a.IsActive, a.CreatedAt, a.UpdatedAt,
+            a.Images.OrderBy(i => i.Position).Select(i => i.Id).ToList()));
 }
