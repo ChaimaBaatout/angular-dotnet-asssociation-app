@@ -55,7 +55,11 @@
   <form [formGroup]="form" (ngSubmit)="create()" novalidate>
     <section class="panel">
       <h2>{{ 'Articles returned' | t }}</h2>
-      @if (nothingLeft()) {
+      @if (lines().length === 0) {
+        <p class="empty-state">
+          {{ 'Nothing on this invoice has been delivered yet. Articles can be returned once their delivery note is made.' | t }}
+        </p>
+      } @else if (nothingLeft()) {
         <p class="empty-state">{{ 'Every article of this invoice has already been returned.' | t }}</p>
       } @else {
         <div class="return-lines" role="list" [attr.aria-label]="'Articles returned' | t">

@@ -87,8 +87,10 @@ public class PurchasesTests(ApiFixture api)
             .ReadAsync<PurchaseDto>();
 
         // 8 of the 10 are sold.
-        (await admin.PostAsJsonAsync("/api/orders", new SaveOrderRequest(Today, null, null,
-            [Line(first.Id, 8, 9m)], PaymentStatus.Paid, 0))).EnsureSuccessStatusCode();
+        var sold = await (await admin.PostAsJsonAsync("/api/orders", new SaveOrderRequest(Today, null, null,
+            [Line(first.Id, 8, 9m)], PaymentStatus.Paid, 0))).ReadAsync<OrderDto>();
+        (await admin.PostAsJsonAsync("/api/delivery-notes", new SaveDeliveryNoteRequest(sold.Id, Today, null, null)))
+            .EnsureSuccessStatusCode();
         Assert.Equal(2, (await ArticleAsync(admin, first.Id)).Quantity);
 
         // Changing other details still works, because the 10 units stay as they were.

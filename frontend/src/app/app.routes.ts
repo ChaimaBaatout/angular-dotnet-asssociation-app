@@ -115,19 +115,19 @@ export const routes: Routes = [
       {
         path: 'orders',
         canActivate: [permissionGuard(Permissions.ordersRead)],
-        title: 'Orders',
+        title: 'Sales',
         loadComponent: () => import('./features/orders/order-list').then((m) => m.OrderList),
       },
       {
         path: 'orders/new',
         canActivate: [permissionGuard(Permissions.ordersWrite)],
-        title: 'New order',
+        title: 'New sale',
         loadComponent: () => import('./features/orders/order-form').then((m) => m.OrderForm),
       },
       {
         path: 'orders/:id',
         canActivate: [permissionGuard(Permissions.ordersRead)],
-        title: 'Order details',
+        title: 'Sale details',
         loadComponent: () => import('./features/orders/order-form').then((m) => m.OrderForm),
       },
       {

@@ -1,6 +1,6 @@
 <a matButton class="back-link" routerLink="/orders">
   <mat-icon>arrow_back</mat-icon>
-  {{ 'Orders' | t }}
+  {{ 'Sales' | t }}
 </a>
 
 <header class="page-header">
@@ -11,7 +11,19 @@
         <mat-icon>print</mat-icon>
         {{ 'Print or save as PDF' | t }}
       </a>
-      @if (current.deliveryNoteId; as noteId) {
+      @if (current.kind === 'Quote') {
+        @if (current.convertedOrderId; as orderId) {
+          <a matButton="outlined" [routerLink]="['/orders', orderId]">
+            <mat-icon>shopping_cart</mat-icon>
+            {{ 'Order {number}' | t: { number: orderNumber(orderId) } }}
+          </a>
+        } @else if (canWrite()) {
+          <button matButton="filled" type="button" [disabled]="busy()" (click)="convert()">
+            <mat-icon>shopping_cart_checkout</mat-icon>
+            {{ 'Turn into an order' | t }}
+          </button>
+        }
+      } @else if (current.deliveryNoteId; as noteId) {
         @if (canReadDeliveries()) {
           <a matButton="outlined" [routerLink]="['/delivery-notes', noteId, 'print']">
             <mat-icon>local_shipping</mat-icon>
@@ -33,7 +45,15 @@
 }
 
 @if (order(); as current) {
-  @if (current.invoiceId; as invoiceId) {
+  @if (current.convertedOrderId; as orderId) {
+    <p class="lock-notice" role="status">
+      <mat-icon aria-hidden="true">lock</mat-icon>
+      <span>
+        {{ 'This quote was turned into order {number}, so it can no longer change.' | t: { number: orderNumber(orderId) } }}
+        <a class="cell-link" [routerLink]="['/orders', orderId]">{{ 'Open the order' | t }}</a>
+      </span>
+    </p>
+  } @else if (current.invoiceId; as invoiceId) {
     <p class="lock-notice" role="status">
       <mat-icon aria-hidden="true">lock</mat-icon>
       <span>
@@ -56,7 +76,36 @@
 @if (!loadFailed()) {
   <form [formGroup]="form" (ngSubmit)="save()" novalidate>
     <section class="panel">
-      <h2>{{ 'Order' | t }}</h2>
+      <h2>{{ (isQuote() ? 'Quote' : 'Order') | t }}</h2>
+      @if (!id() && canWrite()) {
+        <mat-button-toggle-group
+          class="kind-toggle"
+          [value]="newKind()"
+          (change)="newKind.set($event.value)"
+          [attr.aria-label]="'Type' | t"
+        >
+          <mat-button-toggle value="Quote">
+            <mat-icon>request_page</mat-icon>
+            {{ 'Quote' | t }}
+          </mat-button-toggle>
+          <mat-button-toggle value="Order">
+            <mat-icon>shopping_cart</mat-icon>
+            {{ 'Order' | t }}
+          </mat-button-toggle>
+        </mat-button-toggle-group>
+        <p class="muted kind-hint">
+          {{
+            (isQuote()
+              ? 'A quote only prints. It touches neither stock nor payment, and can be turned into an order later.'
+              : 'An order can be paid, delivered and invoiced. Its articles leave stock with the delivery note.') | t
+          }}
+        </p>
+      } @else if (order()?.quoteId; as quoteId) {
+        <p class="muted kind-hint">
+          {{ 'Made from quote' | t }}
+          <a class="cell-link" [routerLink]="['/orders', quoteId]">{{ quoteNumber(quoteId) }}</a>
+        </p>
+      }
       <div class="form-grid">
         <mat-form-field>
           <mat-label>{{ 'Date' | t }}</mat-label>
@@ -77,7 +126,7 @@
       <mat-form-field class="full-width">
         <mat-label>{{ 'Notes (optional)' | t }}</mat-label>
         <textarea matInput formControlName="notes" rows="2"></textarea>
-        <mat-hint>{{ 'Printed on the order' | t }}</mat-hint>
+        <mat-hint>{{ (isQuote() ? 'Printed on the quote' : 'Printed on the order') | t }}</mat-hint>
         <mat-error>
           {{ form.controls.notes.getError('server') ?? ('Use {max} characters or fewer.' | t: { max: 1000 }) }}
         </mat-error>
@@ -137,7 +186,7 @@
                 <input matInput type="number" min="1" step="1" formControlName="quantity" />
                 @if (available(line); as max) {
                   @if (line.controls.quantity.value > max) {
-                    <mat-hint class="over">{{ 'Only {count} in stock' | t: { count: max } }}</mat-hint>
+                    <mat-hint class="over">{{ 'Only {count} in stock for now' | t: { count: max } }}</mat-hint>
                   }
                 }
                 <mat-error>{{ 'Whole number of 1 or more' | t }}</mat-error>
@@ -166,7 +215,17 @@
         </div>
       } @else {
         <p class="empty-state" [class.mismatch]="lines.touched">
-          {{ (editable() ? 'Search for an article above to add it to the order.' : 'This order has no articles.') | t }}
+          {{ (editable() ? 'Search for an article above to add it.' : 'This sale has no articles.') | t }}
+        </p>
+      }
+      @if (!isQuote()) {
+        <p class="muted stock-hint">
+          <mat-icon aria-hidden="true">inventory_2</mat-icon>
+          {{
+            (order()?.stockOut
+              ? 'These articles are out of stock: they left with the delivery note.'
+              : 'Stock does not move yet: the articles leave stock when the delivery note is made.') | t
+          }}
         </p>
       }
       @if (lines.getError('server'); as message) {
@@ -185,7 +244,9 @@
 
     <section class="panel">
       <h2>{{ 'Payment' | t }}</h2>
-      @if (order()?.invoiceId; as invoiceId) {
+      @if (isQuote()) {
+        <p class="muted">{{ 'A quote has no payment. Turn it into an order to record one.' | t }}</p>
+      } @else if (order()?.invoiceId; as invoiceId) {
         <p>{{ 'Recorded on invoice {number}.' | t: { number: invoiceNumber(invoiceId) } }}</p>
       } @else {
         <app-payment-fields [group]="payment" [total]="totals().total" />
@@ -202,7 +263,9 @@
 
       @if (editable()) {
         <div class="form-actions">
-          <button matButton="filled" type="submit" [disabled]="busy()">{{ (id() ? 'Save' : 'Create order') | t }}</button>
+          <button matButton="filled" type="submit" [disabled]="busy()">
+            {{ (id() ? 'Save' : isQuote() ? 'Create quote' : 'Create order') | t }}
+          </button>
           <button matButton="tonal" type="button" [disabled]="busy()" (click)="save(true)">
             <mat-icon>print</mat-icon>
             {{ (id() ? 'Save and print' : 'Create and print') | t }}

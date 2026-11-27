@@ -44,11 +44,14 @@ internal static class Payments
 internal static class Numbers
 {
     public const string OrderPrefix = "ORD-";
+    public const string QuotePrefix = "DEV-";
     public const string DeliveryNotePrefix = "BL-";
     public const string InvoicePrefix = "FAC-";
     public const string CreditNotePrefix = "AV-";
 
     public static string Order(int id) => $"{OrderPrefix}{id:00000}";
+    public static string Quote(int id) => $"{QuotePrefix}{id:00000}";
+    public static string Sale(Order sale) => sale.Kind == SaleKind.Quote ? Quote(sale.Id) : Order(sale.Id);
     public static string DeliveryNote(int id) => $"{DeliveryNotePrefix}{id:00000}";
     public static string Invoice(int id) => $"{InvoicePrefix}{id:00000}";
     public static string CreditNote(int id) => $"{CreditNotePrefix}{id:00000}";

@@ -236,6 +236,18 @@ export function orderNumber(id: number): string {
   return `ORD-${String(id).padStart(5, '0')}`;
 }
 
+/** Quotes share the orders' ids, with their own prefix. Must match the API's Numbers.QuotePrefix. */
+export function quoteNumber(id: number): string {
+  return `DEV-${String(id).padStart(5, '0')}`;
+}
+
+/** A sale is a quote (devis), which only prints, or an order, which is delivered, invoiced and paid. */
+export type SaleKind = 'Order' | 'Quote';
+
+export function saleNumber(sale: { id: number; kind: SaleKind }): string {
+  return sale.kind === 'Quote' ? quoteNumber(sale.id) : orderNumber(sale.id);
+}
+
 /** Purchases have no stored number either. Must match PurchasesController.NumberPrefix. */
 export function purchaseNumber(id: number): string {
   return `ACH-${String(id).padStart(5, '0')}`;
@@ -270,6 +282,9 @@ export interface OrderSummary {
   createdAt: string;
   invoiceId: number | null;
   deliveryNoteId: number | null;
+  kind: SaleKind;
+  quoteId: number | null;
+  convertedOrderId: number | null;
 }
 
 export interface OrderCustomer {
@@ -311,6 +326,13 @@ export interface Order {
   invoiceId: number | null;
   /** While it has a delivery note, the order can no longer change. */
   deliveryNoteId: number | null;
+  kind: SaleKind;
+  /** Whether the articles are out of stock: set by the delivery note. */
+  stockOut: boolean;
+  /** For an order made from a quote, that quote. */
+  quoteId: number | null;
+  /** For a quote turned into an order, that order. The quote can then no longer change. */
+  convertedOrderId: number | null;
 }
 
 export interface SavePaymentRequest {
@@ -324,12 +346,15 @@ export interface SaveOrderRequest extends SavePaymentRequest {
   customerId: number | null;
   notes: string | null;
   lines: { articleId: number; quantity: number; unitPrice: number }[];
+  /** Only read when creating. */
+  kind: SaleKind;
 }
 
 export interface OrderQuery {
   search?: string;
   paymentStatus?: PaymentStatus | null;
   customerId?: number | null;
+  kind?: SaleKind | null;
   page: number;
   pageSize: number;
 }

@@ -1,7 +1,7 @@
 <div class="toolbar">
   <a matButton [routerLink]="['/orders', id()]">
     <mat-icon>arrow_back</mat-icon>
-    {{ 'Back to the order' | t }}
+    {{ 'Back to the sale' | t }}
   </a>
   <span class="hint">{{ 'In the print dialog, choose "Save as PDF" as the printer to get a PDF file.' | t }}</span>
   <button matButton="filled" type="button" [disabled]="!order()" (click)="printNow()">
@@ -32,7 +32,7 @@
         }
       </div>
       <div class="document">
-        <h1>{{ 'Order' | t }}</h1>
+        <h1>{{ (o.kind === 'Quote' ? 'Quote' : 'Order') | t }}</h1>
         <p class="doc-number">{{ number() }}</p>
         <p>{{ 'Date: {date}' | t: { date: (o.orderDate | date: 'longDate') } }}</p>
       </div>
@@ -81,10 +81,12 @@
 
     <div class="bottom">
       <div class="payment">
-        <h2>{{ 'Payment' | t }}</h2>
-        <p class="payment-status">{{ paymentLabel(o.paymentStatus) | t }}</p>
-        @if (o.paymentStatus === 'PartiallyPaid') {
-          <p>{{ 'Paid: {amount}' | t: { amount: (o.amountPaid | number: '1.3-3') + ' ' + currency } }}</p>
+        @if (o.kind === 'Order') {
+          <h2>{{ 'Payment' | t }}</h2>
+          <p class="payment-status">{{ paymentLabel(o.paymentStatus) | t }}</p>
+          @if (o.paymentStatus === 'PartiallyPaid') {
+            <p>{{ 'Paid: {amount}' | t: { amount: (o.amountPaid | number: '1.3-3') + ' ' + currency } }}</p>
+          }
         }
         @if (o.notes) {
           <h2 class="notes-title">{{ 'Notes' | t }}</h2>
@@ -106,16 +108,18 @@
             <th>{{ 'Total incl. VAT' | t }}</th>
             <td>{{ o.total | number: '1.3-3' }} {{ currency }}</td>
           </tr>
-          @if (o.paymentStatus !== 'NotPaid') {
-            <tr>
-              <th>{{ 'Amount paid' | t }}</th>
-              <td>{{ o.amountPaid | number: '1.3-3' }}</td>
+          @if (o.kind === 'Order') {
+            @if (o.paymentStatus !== 'NotPaid') {
+              <tr>
+                <th>{{ 'Amount paid' | t }}</th>
+                <td>{{ o.amountPaid | number: '1.3-3' }}</td>
+              </tr>
+            }
+            <tr class="due">
+              <th>{{ 'Amount due' | t }}</th>
+              <td>{{ o.amountDue | number: '1.3-3' }} {{ currency }}</td>
             </tr>
           }
-          <tr class="due">
-            <th>{{ 'Amount due' | t }}</th>
-            <td>{{ o.amountDue | number: '1.3-3' }} {{ currency }}</td>
-          </tr>
         </tbody>
       </table>
     </div>

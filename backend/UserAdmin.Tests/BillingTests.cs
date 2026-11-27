@@ -36,6 +36,10 @@ public class BillingTests(ApiFixture api)
     private static async Task<int> StockOfAsync(HttpClient admin, int articleId) =>
         (await admin.GetFromJsonAsync<ArticleDto>($"/api/articles/{articleId}"))!.Quantity;
 
+    private static async Task DeliverAsync(HttpClient admin, int orderId) =>
+        (await admin.PostAsJsonAsync("/api/delivery-notes", new SaveDeliveryNoteRequest(orderId, Today, null, null)))
+            .EnsureSuccessStatusCode();
+
     [Fact]
     public async Task An_invoice_bills_several_orders_adds_the_stamp_duty_and_carries_their_payments()
     {
@@ -144,7 +148,7 @@ public class BillingTests(ApiFixture api)
         Assert.Equal(order.Id, note.Order.Id);
         Assert.Equal("Dépôt de Ben Arous", note.DeliveryAddress);
         Assert.Equal(3, note.Order.Lines.Single().Quantity);
-        // Stock left with the order; the delivery note does not move it again.
+        // The articles left stock with the delivery note.
         Assert.Equal(17, await StockOfAsync(admin, article.Id));
 
         Assert.Equal(HttpStatusCode.Conflict,
@@ -159,6 +163,7 @@ public class BillingTests(ApiFixture api)
         Assert.Equal(3, found!.Items.Single().Quantity);
 
         Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/api/delivery-notes/{note.Id}")).StatusCode);
+        Assert.Equal(20, await StockOfAsync(admin, article.Id));
         Assert.Equal(HttpStatusCode.OK, (await admin.PutAsJsonAsync($"/api/orders/{order.Id}", Unchanged(order))).StatusCode);
     }
 
@@ -171,6 +176,10 @@ public class BillingTests(ApiFixture api)
         var order = await CreateOrderAsync(admin, customerId, article.Id, 4, 25m); // 100 + 19 VAT
         var invoice = await (await admin.PostAsJsonAsync("/api/invoices",
             new CreateInvoiceRequest(customerId, Today, null, [order.Id]))).ReadAsync<InvoiceDto>();
+
+        // Nothing can come back before it is delivered.
+        Assert.Empty((await admin.GetFromJsonAsync<List<ReturnableLineDto>>($"/api/credit-notes/returnable?invoiceId={invoice.Id}"))!);
+        await DeliverAsync(admin, order.Id);
         (await admin.PutAsJsonAsync($"/api/invoices/{invoice.Id}/payment", new SavePaymentRequest(PaymentStatus.Paid, 0)))
             .EnsureSuccessStatusCode(); // 120 with the stamp duty
         Assert.Equal(6, await StockOfAsync(admin, article.Id));
@@ -185,6 +194,10 @@ public class BillingTests(ApiFixture api)
         Assert.Equal(9.5m, credit.VatAmount);
         Assert.Equal(59.5m, credit.Total);
         Assert.Equal(8, await StockOfAsync(admin, article.Id));
+
+        // The delivery note stays while articles of it are returned.
+        var noteId = (await admin.GetFromJsonAsync<OrderDto>($"/api/orders/{order.Id}"))!.DeliveryNoteId!.Value;
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.DeleteAsync($"/api/delivery-notes/{noteId}")).StatusCode);
 
         var after = (await admin.GetFromJsonAsync<InvoiceDto>($"/api/invoices/{invoice.Id}"))!;
         Assert.Equal(59.5m, after.ReturnedTotal);

@@ -4,13 +4,14 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormArray, FormBuilder, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatAutocompleteModule, MatAutocompleteSelectedEvent } from '@angular/material/autocomplete';
 import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, debounceTime, distinctUntilChanged, filter, map, of, startWith, switchMap } from 'rxjs';
 import { ArticlesApi, ContactsApi, OrdersApi } from '../../core/api';
 import { AuthService } from '../../core/auth.service';
@@ -26,7 +27,10 @@ import {
   Order,
   orderNumber,
   Permissions,
+  quoteNumber,
   roundMoney,
+  SaleKind,
+  saleNumber,
   SaveOrderRequest,
   VAT_RATE,
 } from '../../core/models';
@@ -62,6 +66,7 @@ function today(): string {
     MatInputModule,
     MatSelectModule,
     MatButtonModule,
+    MatButtonToggleModule,
     MatDialogModule,
     MatIconModule,
     MatSnackBarModule,
@@ -80,24 +85,36 @@ export class OrderForm implements OnInit {
   private readonly snackBar = inject(MatSnackBar);
   private readonly i18n = inject(I18n);
   private readonly dialog = inject(MatDialog);
+  private readonly route = inject(ActivatedRoute);
 
   /** Route parameter; absent when creating. */
   readonly id = input<string>();
+  /** Query parameter when creating: Quote starts a quote. */
+  readonly kind = input<string>();
 
   protected readonly currency = CURRENCY;
   protected readonly invoiceNumber = invoiceNumber;
   protected readonly deliveryNoteNumber = deliveryNoteNumber;
+  protected readonly orderNumber = orderNumber;
+  protected readonly quoteNumber = quoteNumber;
   protected readonly canWrite = computed(() => this.auth.can(Permissions.ordersWrite));
   protected readonly canReadDeliveries = computed(() => this.auth.can(Permissions.deliveriesRead));
   protected readonly canWriteDeliveries = computed(() => this.auth.can(Permissions.deliveriesWrite));
   protected readonly canReadInvoices = computed(() => this.auth.can(Permissions.invoicesRead));
-  /** An invoiced or delivered order is frozen. */
-  protected readonly locked = computed(() => !!this.order()?.invoiceId || !!this.order()?.deliveryNoteId);
+  /** What a new sale will be; a saved one keeps its kind. */
+  protected readonly newKind = signal<SaleKind>('Order');
+  protected readonly saleKind = computed<SaleKind>(() => this.order()?.kind ?? this.newKind());
+  protected readonly isQuote = computed(() => this.saleKind() === 'Quote');
+  /** An invoiced or delivered order, or a quote turned into an order, is frozen. */
+  protected readonly locked = computed(
+    () => !!this.order()?.invoiceId || !!this.order()?.deliveryNoteId || !!this.order()?.convertedOrderId,
+  );
   protected readonly editable = computed(() => this.canWrite() && !this.locked());
   protected readonly title = computed(() => {
-    const id = this.id();
-    if (!id) return this.i18n.t('New order');
-    const number = orderNumber(Number(id));
+    const order = this.order();
+    if (!this.id()) return this.i18n.t(this.isQuote() ? 'New quote' : 'New order');
+    if (!order) return '';
+    const number = saleNumber(order);
     return this.editable() ? this.i18n.t('Edit {number}', { number }) : number;
   });
 
@@ -157,15 +174,29 @@ export class OrderForm implements OnInit {
       next: (customers) => this.customers.set(customers),
       error: (error) => this.error.set(errorMessage(error)),
     });
+    this.newKind.set(this.kind() === 'Quote' ? 'Quote' : 'Order');
 
     if (!this.canWrite()) {
       this.form.disable();
       this.articleSearch.disable();
     }
 
-    const id = this.id();
-    if (!id) return;
-    this.api.get(Number(id)).subscribe({
+    // A quote links to its order and back, which opens this same page with another id.
+    this.route.paramMap.pipe(map((params) => params.get('id'))).subscribe((id) => {
+      if (id) this.load(Number(id));
+    });
+  }
+
+  private load(id: number): void {
+    this.order.set(null);
+    this.error.set(null);
+    this.loadFailed.set(false);
+    this.lines.clear({ emitEvent: false });
+    if (this.canWrite()) {
+      this.form.enable();
+      this.articleSearch.enable();
+    }
+    this.api.get(id).subscribe({
       next: (order) => {
         this.order.set(order);
         for (const line of order.lines) this.lines.push(this.lineGroup(line), { emitEvent: false });
@@ -186,7 +217,28 @@ export class OrderForm implements OnInit {
       },
       error: (error) => {
         this.loadFailed.set(true);
-        this.error.set(error.status === 404 ? 'This order no longer exists.' : errorMessage(error));
+        this.error.set(error.status === 404 ? 'This sale no longer exists.' : errorMessage(error));
+      },
+    });
+  }
+
+  /** Makes an order from this quote, then opens it. */
+  protected convert(): void {
+    const quote = this.order()!;
+    this.busy.set(true);
+    this.api.convert(quote.id).subscribe({
+      next: (order) => {
+        this.busy.set(false);
+        this.snackBar.open(
+          this.i18n.t('{quote} was turned into order {order}.', { quote: saleNumber(quote), order: orderNumber(order.id) }),
+          undefined,
+          { duration: 4000 },
+        );
+        void this.router.navigate(['/orders', order.id]);
+      },
+      error: (error) => {
+        this.busy.set(false);
+        this.error.set(errorMessage(error));
       },
     });
   }
@@ -240,14 +292,17 @@ export class OrderForm implements OnInit {
   }
 
   /**
-   * How many units this line may still take: stock on hand plus what this order already holds. Unknown until the
-   * article is picked in this visit.
+   * How many units this line can have when it is delivered: stock on hand, plus what this order already took when
+   * its stock is out. Unknown until the article is picked in this visit.
    */
   protected available(line: LineGroup): number | null {
     const articleId = line.controls.articleId.value;
     const onHand = this.inStock().get(articleId);
     if (onHand === undefined) return null;
-    const held = this.order()?.lines.filter((l) => l.articleId === articleId).reduce((sum, l) => sum + l.quantity, 0) ?? 0;
+    const order = this.order();
+    const held = order?.stockOut
+      ? order.lines.filter((l) => l.articleId === articleId).reduce((sum, l) => sum + l.quantity, 0)
+      : 0;
     return onHand + held;
   }
 
@@ -268,6 +323,7 @@ export class OrderForm implements OnInit {
         unitPrice: Number(line.unitPrice),
       })),
       ...paymentRequest(this.payment),
+      kind: this.saleKind(),
     };
     const existing = this.order();
 
@@ -276,7 +332,7 @@ export class OrderForm implements OnInit {
     const save = existing ? this.api.update(existing.id, request) : this.api.create(request);
     save.subscribe({
       next: (saved) => {
-        this.snackBar.open(this.i18n.t('{name} was saved.', { name: orderNumber(saved.id) }), undefined, { duration: 3000 });
+        this.snackBar.open(this.i18n.t('{name} was saved.', { name: saleNumber(saved) }), undefined, { duration: 3000 });
         void this.router.navigate(print ? ['/orders', saved.id, 'print'] : ['/orders'], {
           queryParams: print ? { print: true } : {},
         });

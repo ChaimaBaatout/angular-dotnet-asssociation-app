@@ -180,6 +180,14 @@ public enum PaymentStatus
     Paid,
 }
 
+/// <summary>A sale is a quote (devis), which only prints, or an order, which can be delivered, invoiced and paid.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<SaleKind>))]
+public enum SaleKind
+{
+    Order,
+    Quote,
+}
+
 /// <summary>A document with a total and what has been paid of it: a sale to a customer or a purchase from a supplier.</summary>
 public interface IPayable
 {
@@ -188,10 +196,23 @@ public interface IPayable
     decimal AmountPaid { get; set; }
 }
 
-/// <summary>A sale. Its lines take their quantities out of stock until the order is changed or deleted.</summary>
+/// <summary>
+/// A sale: a quote (devis) or an order. A quote never touches stock or payment, and can be turned into an order. An
+/// order's articles leave stock when its delivery note is made, and come back if the delivery note is deleted.
+/// </summary>
 public class Order : IPayable
 {
     public int Id { get; set; }
+    public SaleKind Kind { get; set; }
+
+    /// <summary>
+    /// Whether the lines' quantities are out of stock. Set by the delivery note. Orders saved before delivery notes
+    /// took stock have it set without one, and then move stock themselves when changed or deleted.
+    /// </summary>
+    public bool StockOut { get; set; }
+
+    /// <summary>For an order made from a quote, that quote. A quote turned into an order can no longer change.</summary>
+    public int? QuoteId { get; set; }
     public DateOnly OrderDate { get; set; }
 
     /// <summary>Empty for a walk-in sale.</summary>

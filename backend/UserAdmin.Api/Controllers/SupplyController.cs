@@ -35,7 +35,8 @@ public class SupplyController(AppDbContext db) : ControllerBase
         var selected = year is >= 2000 and <= 2100 ? year.Value : today.Year;
 
         var purchaseYears = await db.Purchases.Select(p => p.PurchaseDate.Year).Distinct().ToListAsync();
-        var orderYears = await db.Orders.Select(o => o.OrderDate.Year).Distinct().ToListAsync();
+        var sales = db.Orders.Where(o => o.Kind == SaleKind.Order);
+        var orderYears = await sales.Select(o => o.OrderDate.Year).Distinct().ToListAsync();
         var years = purchaseYears.Concat(orderYears).Append(today.Year).Append(selected)
             .Distinct().OrderDescending().ToList();
 
@@ -44,7 +45,7 @@ public class SupplyController(AppDbContext db) : ControllerBase
             .GroupBy(p => p.PurchaseDate.Month)
             .Select(g => new { Month = g.Key, Amount = g.Sum(p => p.Subtotal) })
             .ToDictionaryAsync(g => g.Month, g => g.Amount);
-        var salesByMonth = await db.Orders.Where(o => o.OrderDate.Year == selected)
+        var salesByMonth = await sales.Where(o => o.OrderDate.Year == selected)
             .GroupBy(o => o.OrderDate.Month)
             .Select(g => new { Month = g.Key, Amount = g.Sum(o => o.Subtotal) })
             .ToDictionaryAsync(g => g.Month, g => g.Amount);
@@ -71,7 +72,7 @@ public class SupplyController(AppDbContext db) : ControllerBase
 
         // Reorder suggestions from recent sales.
         var salesFrom = today.AddDays(-SalesWindowDays);
-        var recentSales = await db.Orders.Where(o => o.OrderDate > salesFrom && o.OrderDate <= today)
+        var recentSales = await sales.Where(o => o.OrderDate > salesFrom && o.OrderDate <= today)
             .SelectMany(o => o.Lines)
             .GroupBy(l => l.ArticleId)
             .Select(g => new { ArticleId = g.Key, Quantity = g.Sum(l => l.Quantity) })
@@ -90,7 +91,7 @@ public class SupplyController(AppDbContext db) : ControllerBase
             .ToList();
 
         // Stock that has not sold for a long time.
-        var lastSold = await db.Orders.SelectMany(o => o.Lines.Select(l => new { l.ArticleId, o.OrderDate }))
+        var lastSold = await sales.SelectMany(o => o.Lines.Select(l => new { l.ArticleId, o.OrderDate }))
             .GroupBy(l => l.ArticleId)
             .Select(g => new { ArticleId = g.Key, Last = g.Max(l => l.OrderDate) })
             .ToDictionaryAsync(g => g.ArticleId, g => g.Last);

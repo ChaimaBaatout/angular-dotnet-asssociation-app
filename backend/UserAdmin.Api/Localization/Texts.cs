@@ -188,6 +188,23 @@ public static class Texts
         ["Enter the delivery date."] = "Saisissez la date de livraison.",
         ["{0} already has delivery note {1}."] = "{0} a déjà le bon de livraison {1}.",
 
+        // Sales: quotes and stock
+        ["Choose a quote or an order."] = "Choisissez un devis ou une commande.",
+        ["{0} was turned into order {1}, so it can no longer change."] =
+            "{0} a été transformé en commande {1}, il ne peut donc plus changer.",
+        ["{0} was already turned into order {1}."] = "{0} a déjà été transformé en commande {1}.",
+        ["{0} is already an order."] = "{0} est déjà une commande.",
+        ["{0} is a quote: turn it into an order to record a payment."] =
+            "{0} est un devis : transformez-le en commande pour enregistrer un paiement.",
+        ["{0} is a quote. Turn it into an order to deliver it."] =
+            "{0} est un devis. Transformez-le en commande pour le livrer.",
+        ["{0} is a quote. Turn it into an order to invoice it."] =
+            "{0} est un devis. Transformez-le en commande pour le facturer.",
+        ["Articles of {0} were returned. Delete its return invoices before the delivery note."] =
+            "Des articles de {0} ont été retournés. Supprimez ses factures de retour avant le bon de livraison.",
+        ["An article to return is not on this invoice, or was not delivered."] =
+            "Un article à retourner n'est pas sur cette facture, ou n'a pas été livré.",
+
         // Invoices
         ["Enter the invoice date."] = "Saisissez la date de la facture.",
         ["Choose at least one order."] = "Choisissez au moins une commande.",

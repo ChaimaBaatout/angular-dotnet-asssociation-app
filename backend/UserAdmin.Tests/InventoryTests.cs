@@ -53,8 +53,10 @@ public class InventoryTests(ApiFixture api)
         Assert.Equal("System Administrator", counted.CountedBy);
 
         // 3 are sold after counting: they must stay sold.
-        (await admin.PostAsJsonAsync("/api/orders", new SaveOrderRequest(Today, null, null,
-            [new OrderLineRequest(missing.Id, 3, 40m)], PaymentStatus.Paid, 0))).EnsureSuccessStatusCode();
+        var sold = await (await admin.PostAsJsonAsync("/api/orders", new SaveOrderRequest(Today, null, null,
+            [new OrderLineRequest(missing.Id, 3, 40m)], PaymentStatus.Paid, 0))).ReadAsync<OrderDto>();
+        (await admin.PostAsJsonAsync("/api/delivery-notes", new SaveDeliveryNoteRequest(sold.Id, Today, null, null)))
+            .EnsureSuccessStatusCode();
 
         // 2 more delivered than on record: counted after a sale of 0, so the difference is +2.
         var extraLine = await LineOfAsync(admin, count.Id, extra);

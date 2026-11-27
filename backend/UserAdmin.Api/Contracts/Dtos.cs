@@ -189,7 +189,10 @@ public record OrderSummaryDto(
     decimal AmountDue,
     DateTimeOffset CreatedAt,
     int? InvoiceId,
-    int? DeliveryNoteId);
+    int? DeliveryNoteId,
+    SaleKind Kind,
+    int? QuoteId,
+    int? ConvertedOrderId);
 
 public record OrderDto(
     int Id,
@@ -207,21 +210,31 @@ public record OrderDto(
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
     int? InvoiceId,
-    int? DeliveryNoteId);
+    int? DeliveryNoteId,
+    SaleKind Kind,
+    bool StockOut,
+    /// <summary>For an order made from a quote, that quote.</summary>
+    int? QuoteId,
+    /// <summary>For a quote turned into an order, that order.</summary>
+    int? ConvertedOrderId);
 
 public record OrderLineRequest(
     int ArticleId,
     [Range(1, 1_000_000)] int Quantity,
     [Range(typeof(decimal), "0", "1000000000")] decimal UnitPrice);
 
-/// <summary>AmountPaid is only read for a partial payment: Paid means the whole total, NotPaid means nothing.</summary>
+/// <summary>
+/// AmountPaid is only read for a partial payment: Paid means the whole total, NotPaid means nothing. Kind is only read
+/// when creating, and a quote ignores the payment.
+/// </summary>
 public record SaveOrderRequest(
     DateOnly OrderDate,
     int? CustomerId,
     [StringLength(1000)] string? Notes,
     [Required, MinLength(1, ErrorMessage = "Add at least one article.")] IReadOnlyList<OrderLineRequest> Lines,
     PaymentStatus PaymentStatus,
-    [Range(typeof(decimal), "0", "1000000000000")] decimal AmountPaid);
+    [Range(typeof(decimal), "0", "1000000000000")] decimal AmountPaid,
+    SaleKind Kind = SaleKind.Order);
 
 public record SavePaymentRequest(
     PaymentStatus PaymentStatus,

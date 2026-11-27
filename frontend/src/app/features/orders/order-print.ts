@@ -8,7 +8,7 @@ import { forkJoin } from 'rxjs';
 import { OrdersApi } from '../../core/api';
 import { errorMessage } from '../../core/errors';
 import { TranslatePipe } from '../../core/i18n';
-import { Company, CURRENCY, Order, orderNumber, paymentLabel } from '../../core/models';
+import { Company, CURRENCY, Order, paymentLabel, saleNumber } from '../../core/models';
 
 /**
  * The order as a printable A4 page, outside the app's menu and toolbar. The browser's print dialog prints it or saves
@@ -38,9 +38,9 @@ export class OrderPrint implements OnInit {
   protected readonly error = signal<string | null>(null);
 
   ngOnInit(): void {
-    this.number.set(orderNumber(Number(this.id())));
     forkJoin({ order: this.api.get(Number(this.id())), company: this.api.company() }).subscribe({
       next: ({ order, company }) => {
+        this.number.set(saleNumber(order));
         this.order.set(order);
         this.company.set(company);
         // Browsers suggest the page title as the PDF's file name.

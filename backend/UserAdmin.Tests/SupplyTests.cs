@@ -24,9 +24,14 @@ public class SupplyTests(ApiFixture api)
         await (await admin.PostAsJsonAsync("/api/suppliers", new SaveContactRequest(
             $"Supplier {Guid.NewGuid():N}", null, null, null, null, null, null, null))).ReadAsync<ContactDto>();
 
-    private static async Task SellAsync(HttpClient admin, DateOnly date, int articleId, int quantity, decimal price) =>
-        (await admin.PostAsJsonAsync("/api/orders", new SaveOrderRequest(date, null, null,
-            [new OrderLineRequest(articleId, quantity, price)], PaymentStatus.Paid, 0))).EnsureSuccessStatusCode();
+    /// <summary>Sells and delivers, so the articles leave stock.</summary>
+    private static async Task SellAsync(HttpClient admin, DateOnly date, int articleId, int quantity, decimal price)
+    {
+        var order = await (await admin.PostAsJsonAsync("/api/orders", new SaveOrderRequest(date, null, null,
+            [new OrderLineRequest(articleId, quantity, price)], PaymentStatus.Paid, 0))).ReadAsync<OrderDto>();
+        (await admin.PostAsJsonAsync("/api/delivery-notes", new SaveDeliveryNoteRequest(order.Id, date, null, null)))
+            .EnsureSuccessStatusCode();
+    }
 
     private static async Task<SupplyDashboardDto> DashboardAsync(HttpClient client, int? year = null) =>
         (await client.GetFromJsonAsync<SupplyDashboardDto>($"/api/supply/dashboard{(year is null ? "" : $"?year={year}")}"))!;

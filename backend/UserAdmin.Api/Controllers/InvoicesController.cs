@@ -75,7 +75,7 @@ public class InvoicesController(AppDbContext db, IConfiguration configuration) :
     [HttpGet("billable-orders")]
     [Authorize(Permissions.InvoicesWrite)]
     public async Task<IReadOnlyList<OrderOptionDto>> BillableOrders(int customerId) =>
-        await db.Orders.AsNoTracking().Where(o => o.CustomerId == customerId && o.InvoiceId == null)
+        await db.Orders.AsNoTracking().Where(o => o.Kind == SaleKind.Order && o.CustomerId == customerId && o.InvoiceId == null)
             .OrderBy(o => o.OrderDate).ThenBy(o => o.Id)
             .Select(o => new OrderOptionDto(o.Id, o.OrderDate, o.CustomerId, o.Customer!.Name, o.Lines.Count,
                 o.Subtotal, o.VatAmount, o.Total, o.AmountPaid))
@@ -98,6 +98,8 @@ public class InvoicesController(AppDbContext db, IConfiguration configuration) :
         var orders = await db.Orders.Where(o => orderIds.Contains(o.Id)).OrderBy(o => o.OrderDate).ThenBy(o => o.Id).ToListAsync();
         if (orders.Count != orderIds.Count)
             ModelState.AddModelError(nameof(request.OrderIds), T("An order on this invoice no longer exists."));
+        foreach (var quote in orders.Where(o => o.Kind == SaleKind.Quote))
+            ModelState.AddModelError(nameof(request.OrderIds), T("{0} is a quote. Turn it into an order to invoice it.", Numbers.Quote(quote.Id)));
         foreach (var order in orders.Where(o => o.CustomerId != request.CustomerId))
             ModelState.AddModelError(nameof(request.OrderIds), T("{0} belongs to another customer.", Numbers.Order(order.Id)));
         if (!ModelState.IsValid) return ValidationProblem(ModelState);

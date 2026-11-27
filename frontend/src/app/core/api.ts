@@ -246,6 +246,7 @@ export class OrdersApi {
     if (query.search) params = params.set('search', query.search);
     if (query.paymentStatus) params = params.set('paymentStatus', query.paymentStatus);
     if (query.customerId != null) params = params.set('customerId', query.customerId);
+    if (query.kind) params = params.set('kind', query.kind);
     return this.http.get<PagedResult<OrderSummary>>('/api/orders', { params });
   }
 
@@ -267,6 +268,11 @@ export class OrdersApi {
 
   updatePayment(id: number, request: SavePaymentRequest) {
     return this.http.put<Order>(`/api/orders/${id}/payment`, request);
+  }
+
+  /** Makes an order from the quote, dated today. */
+  convert(quoteId: number) {
+    return this.http.post<Order>(`/api/orders/${quoteId}/convert`, null);
   }
 
   delete(id: number) {

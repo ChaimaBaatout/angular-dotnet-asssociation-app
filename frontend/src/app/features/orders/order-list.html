@@ -1,10 +1,16 @@
 <header class="page-header">
-  <h1>{{ 'Orders' | t }}</h1>
+  <h1>{{ 'Sales' | t }}</h1>
   @if (canWrite()) {
-    <a matButton="filled" routerLink="new">
-      <mat-icon>add</mat-icon>
-      {{ 'New order' | t }}
-    </a>
+    <div class="header-actions">
+      <a matButton="outlined" routerLink="new" [queryParams]="{ kind: 'Quote' }">
+        <mat-icon>request_page</mat-icon>
+        {{ 'New quote' | t }}
+      </a>
+      <a matButton="filled" routerLink="new">
+        <mat-icon>add</mat-icon>
+        {{ 'New order' | t }}
+      </a>
+    </div>
   }
 </header>
 
@@ -25,9 +31,17 @@
 
 <form class="filters" [formGroup]="filters">
   <mat-form-field class="search" subscriptSizing="dynamic">
-    <mat-label>{{ 'Search order number or customer' | t }}</mat-label>
+    <mat-label>{{ 'Search number or customer' | t }}</mat-label>
     <mat-icon matPrefix>search</mat-icon>
     <input matInput formControlName="search" type="search" />
+  </mat-form-field>
+  <mat-form-field subscriptSizing="dynamic">
+    <mat-label>{{ 'Type' | t }}</mat-label>
+    <mat-select formControlName="kind">
+      <mat-option [value]="null">{{ 'Quotes and orders' | t }}</mat-option>
+      <mat-option value="Quote">{{ 'Quotes' | t }}</mat-option>
+      <mat-option value="Order">{{ 'Orders' | t }}</mat-option>
+    </mat-select>
   </mat-form-field>
   <mat-form-field subscriptSizing="dynamic">
     <mat-label>{{ 'Payment' | t }}</mat-label>
@@ -60,10 +74,15 @@
 
   <table mat-table class="responsive-table" [dataSource]="orders()">
     <ng-container matColumnDef="order">
-      <th mat-header-cell *matHeaderCellDef>{{ 'Order' | t }}</th>
+      <th mat-header-cell *matHeaderCellDef>{{ 'Sale' | t }}</th>
       <td mat-cell *matCellDef="let order" data-label="">
         <div class="cell-stack">
-          <a class="cell-link" [routerLink]="[order.id]">{{ number(order.id) }}</a>
+          <span class="number-row">
+            <a class="cell-link" [routerLink]="[order.id]">{{ number(order) }}</a>
+            <span class="status" [class.low]="order.kind === 'Quote'" [class.active]="order.kind === 'Order'">
+              {{ (order.kind === 'Quote' ? 'Quote' : 'Order') | t }}
+            </span>
+          </span>
           <span class="muted">
             {{ order.orderDate | date: 'mediumDate' }} ·
             {{ (order.lineCount === 1 ? '1 line' : '{count} lines') | t: { count: order.lineCount } }}
@@ -94,7 +113,15 @@
       <th mat-header-cell *matHeaderCellDef>{{ 'Payment' | t }}</th>
       <td mat-cell *matCellDef="let order" [attr.data-label]="'Payment' | t">
         <span class="payment">
-          @if (order.invoiceId) {
+          @if (order.kind === 'Quote') {
+            <!-- A quote is not paid. Once turned into an order, it links to it. -->
+            @if (order.convertedOrderId; as orderId) {
+              <span class="muted">{{ 'Turned into' | t }}</span>
+              <a class="cell-link amount" [routerLink]="[orderId]">{{ orderNumber(orderId) }}</a>
+            } @else {
+              <span class="muted">{{ 'Not paid until it is an order' | t }}</span>
+            }
+          } @else if (order.invoiceId) {
             <!-- Its payment is on the invoice. -->
             <span class="status active">{{ 'Invoiced' | t }}</span>
             @if (canReadInvoices()) {
@@ -109,7 +136,7 @@
               [class]="statusClass(order.paymentStatus)"
               [attr.aria-label]="
                 '{status}. Change payment for {number}'
-                  | t: { status: (paymentLabel(order.paymentStatus) | t), number: number(order.id) }
+                  | t: { status: (paymentLabel(order.paymentStatus) | t), number: number(order) }
               "
               (click)="editPayment(order)"
             >
@@ -120,7 +147,7 @@
               {{ paymentLabel(order.paymentStatus) | t }}
             </span>
           }
-          @if (!order.invoiceId && order.paymentStatus === 'PartiallyPaid') {
+          @if (order.kind === 'Order' && !order.invoiceId && order.paymentStatus === 'PartiallyPaid') {
             <span class="muted amount">{{ '{amount} due' | t: { amount: (order.amountDue | number: '1.3-3') } }}</span>
           }
         </span>
@@ -135,7 +162,7 @@
         <button
           matIconButton
           [matMenuTriggerFor]="menu"
-          [attr.aria-label]="'Actions for {name}' | t: { name: number(order.id) }"
+          [attr.aria-label]="'Actions for {name}' | t: { name: number(order) }"
         >
           <mat-icon>more_vert</mat-icon>
         </button>
@@ -148,13 +175,19 @@
             <mat-icon>print</mat-icon>
             <span>{{ 'Print or save as PDF' | t }}</span>
           </a>
-          @if (canWrite() && !order.invoiceId) {
+          @if (canWrite() && order.kind === 'Quote' && !order.convertedOrderId) {
+            <button mat-menu-item (click)="convert(order)">
+              <mat-icon>shopping_cart_checkout</mat-icon>
+              <span>{{ 'Turn into an order' | t }}</span>
+            </button>
+          }
+          @if (canWrite() && order.kind === 'Order' && !order.invoiceId) {
             <button mat-menu-item (click)="editPayment(order)">
               <mat-icon>payments</mat-icon>
               <span>{{ 'Record payment' | t }}</span>
             </button>
           }
-          @if (canWrite() && !locked(order)) {
+          @if (canWrite() && deletable(order)) {
             <button mat-menu-item (click)="delete(order)">
               <mat-icon>delete</mat-icon>
               <span>{{ 'Delete' | t }}</span>
@@ -169,7 +202,7 @@
   </table>
 
   @if (!loading() && orders().length === 0 && !error()) {
-    <p class="empty-state">{{ 'No orders match these filters.' | t }}</p>
+    <p class="empty-state">{{ 'No sales match these filters.' | t }}</p>
   }
 
   <mat-paginator
@@ -178,6 +211,6 @@
     [pageSize]="pageSize()"
     [pageSizeOptions]="[10, 20, 50, 100]"
     (page)="onPage($event)"
-    [attr.aria-label]="'Order pages' | t"
+    [attr.aria-label]="'Sale pages' | t"
   />
 </div>

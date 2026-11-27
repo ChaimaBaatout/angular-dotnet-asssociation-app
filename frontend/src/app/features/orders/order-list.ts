@@ -13,7 +13,7 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatTableModule } from '@angular/material/table';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { catchError, debounceTime, EMPTY, Subject, switchMap, tap } from 'rxjs';
 import { ContactsApi, OrdersApi } from '../../core/api';
 import { AuthService } from '../../core/auth.service';
@@ -30,6 +30,8 @@ import {
   paymentLabel,
   PaymentStatus,
   Permissions,
+  SaleKind,
+  saleNumber,
 } from '../../core/models';
 import { ConfirmDialog, ConfirmDialogData } from '../../shared/dialogs';
 import { PaymentDialog, PaymentDialogData } from './payment';
@@ -71,6 +73,19 @@ import { PaymentDialog, PaymentDialogData } from './payment';
       grid-column: span 2;
     }
 
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .number-row {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px 8px;
+    }
+
     .amount {
       white-space: nowrap;
     }
@@ -107,15 +122,18 @@ export class OrderList implements OnInit {
   private readonly snackBar = inject(MatSnackBar);
   private readonly auth = inject(AuthService);
   private readonly i18n = inject(I18n);
+  private readonly router = inject(Router);
 
   protected readonly currency = CURRENCY;
-  protected readonly number = orderNumber;
+  protected readonly number = saleNumber;
+  protected readonly orderNumber = orderNumber;
   protected readonly invoiceNumber = invoiceNumber;
   protected readonly paymentLabel = paymentLabel;
   protected readonly statuses = PAYMENT_STATUSES;
   protected readonly columns = ['order', 'customer', 'total', 'payment', 'actions'];
   protected readonly filters = inject(FormBuilder).nonNullable.group({
     search: [''],
+    kind: [null as SaleKind | null],
     paymentStatus: [null as PaymentStatus | null],
     customerId: [null as number | null],
   });
@@ -172,9 +190,29 @@ export class OrderList implements OnInit {
     return status === 'Paid' ? 'active' : status === 'PartiallyPaid' ? 'low' : 'warn';
   }
 
-  /** Invoiced or delivered orders can no longer change or be deleted. */
+  /** Invoiced or delivered orders, and quotes turned into orders, can no longer change. */
   protected locked(order: OrderSummary): boolean {
-    return order.invoiceId !== null || order.deliveryNoteId !== null;
+    return order.invoiceId !== null || order.deliveryNoteId !== null || order.convertedOrderId !== null;
+  }
+
+  /** Invoiced or delivered orders cannot be deleted. A quote can, even once turned into an order. */
+  protected deletable(order: OrderSummary): boolean {
+    return order.invoiceId === null && order.deliveryNoteId === null;
+  }
+
+  protected convert(quote: OrderSummary): void {
+    this.api.convert(quote.id).subscribe({
+      next: (order) => {
+        this.notify(
+          this.i18n.t('{quote} was turned into order {order}.', { quote: saleNumber(quote), order: orderNumber(order.id) }),
+        );
+        void this.router.navigate(['/orders', order.id]);
+      },
+      error: (error) => {
+        this.notify(this.i18n.t(errorMessage(error)));
+        this.reload();
+      },
+    });
   }
 
   protected onPage(event: PageEvent): void {
@@ -185,7 +223,7 @@ export class OrderList implements OnInit {
 
   protected editPayment(order: OrderSummary): void {
     const data: PaymentDialogData = {
-      number: orderNumber(order.id),
+      number: saleNumber(order),
       total: order.total,
       paymentStatus: order.paymentStatus,
       amountPaid: order.amountPaid,
@@ -203,11 +241,8 @@ export class OrderList implements OnInit {
 
   protected delete(order: OrderSummary): void {
     const data: ConfirmDialogData = {
-      title: this.i18n.t('Delete order?'),
-      message: this.i18n.t(
-        '{number} will be permanently deleted and its articles put back in stock. This cannot be undone.',
-        { number: orderNumber(order.id) },
-      ),
+      title: this.i18n.t(order.kind === 'Quote' ? 'Delete quote?' : 'Delete order?'),
+      message: this.i18n.t('{number} will be permanently deleted. This cannot be undone.', { number: saleNumber(order) }),
       confirmLabel: this.i18n.t('Delete'),
     };
     this.dialog
@@ -217,7 +252,7 @@ export class OrderList implements OnInit {
         if (!confirmed) return;
         this.api.delete(order.id).subscribe({
           next: () => {
-            this.notify(this.i18n.t('{name} was deleted.', { name: orderNumber(order.id) }));
+            this.notify(this.i18n.t('{name} was deleted.', { name: saleNumber(order) }));
             if (this.orders().length === 1 && this.page() > 0) this.page.update((p) => p - 1);
             this.reload();
           },

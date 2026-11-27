@@ -413,6 +413,11 @@ namespace UserAdmin.Api.Data.Migrations
                     b.Property<int?>("InvoiceId")
                         .HasColumnType("int");
 
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
                     b.Property<string>("Notes")
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
@@ -424,6 +429,12 @@ namespace UserAdmin.Api.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
+
+                    b.Property<int?>("QuoteId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("StockOut")
+                        .HasColumnType("bit");
 
                     b.Property<decimal>("Subtotal")
                         .HasPrecision(18, 3)
@@ -450,9 +461,15 @@ namespace UserAdmin.Api.Data.Migrations
 
                     b.HasIndex("InvoiceId");
 
+                    b.HasIndex("Kind");
+
                     b.HasIndex("OrderDate");
 
                     b.HasIndex("PaymentStatus");
+
+                    b.HasIndex("QuoteId")
+                        .IsUnique()
+                        .HasFilter("[QuoteId] IS NOT NULL");
 
                     b.ToTable("Orders");
                 });
@@ -1038,6 +1055,11 @@ namespace UserAdmin.Api.Data.Migrations
                         .WithMany("Orders")
                         .HasForeignKey("InvoiceId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("UserAdmin.Api.Domain.Order", null)
+                        .WithMany()
+                        .HasForeignKey("QuoteId")
+                        .OnDelete(DeleteBehavior.NoAction);
 
                     b.Navigation("Customer");
 

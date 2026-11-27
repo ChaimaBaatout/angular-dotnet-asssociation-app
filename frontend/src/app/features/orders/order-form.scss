@@ -103,3 +103,27 @@
     margin-inline-start: 4px;
   }
 }
+
+.kind-toggle {
+  margin-bottom: 8px;
+
+  .mat-icon {
+    margin-inline-end: 6px;
+    vertical-align: middle;
+  }
+}
+
+.kind-hint {
+  margin: 0 0 16px;
+}
+
+.stock-hint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 0;
+
+  .mat-icon {
+    flex: none;
+  }
+}

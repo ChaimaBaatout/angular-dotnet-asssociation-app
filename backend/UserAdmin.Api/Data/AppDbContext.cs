@@ -115,6 +115,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(o => o.Total).HasPrecision(18, 3);
             e.Property(o => o.AmountPaid).HasPrecision(18, 3);
             e.Property(o => o.PaymentStatus).HasConversion<string>().HasMaxLength(20);
+            e.Property(o => o.Kind).HasConversion<string>().HasMaxLength(10);
+            e.HasIndex(o => o.Kind);
+            // A quote becomes at most one order.
+            e.HasIndex(o => o.QuoteId).IsUnique().HasFilter("[QuoteId] IS NOT NULL");
+            e.HasOne<Order>().WithMany().HasForeignKey(o => o.QuoteId).OnDelete(DeleteBehavior.NoAction);
             e.HasIndex(o => o.OrderDate);
             e.HasIndex(o => o.PaymentStatus);
             e.HasOne(o => o.Customer).WithMany().HasForeignKey(o => o.CustomerId)

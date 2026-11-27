@@ -9,17 +9,20 @@ using static UserAdmin.Api.Localization.Texts;
 
 namespace UserAdmin.Api.Controllers;
 
+/// <summary>
+/// Sales: quotes (devis) and orders. Neither takes stock: an order's articles leave stock with its delivery note.
+/// </summary>
 [ApiController]
 [Route("api/orders")]
 public class OrdersController(AppDbContext db) : ControllerBase
 {
-    /// <summary>Applied to new orders. Saved orders keep the rate they were created with.</summary>
+    /// <summary>Applied to new sales. Saved ones keep the rate they were created with.</summary>
     public const decimal VatRate = Payments.VatRate;
 
     [HttpGet]
     [Authorize(Permissions.OrdersRead)]
     public async Task<PagedResult<OrderSummaryDto>> List(
-        string? search, PaymentStatus? paymentStatus, int? customerId, int page = 1, int pageSize = 20)
+        string? search, PaymentStatus? paymentStatus, int? customerId, SaleKind? kind, int page = 1, int pageSize = 20)
     {
         page = Math.Max(page, 1);
         pageSize = Math.Clamp(pageSize, 1, 100);
@@ -27,15 +30,19 @@ public class OrdersController(AppDbContext db) : ControllerBase
         var query = db.Orders.AsNoTracking();
         if (!string.IsNullOrWhiteSpace(search))
         {
-            // Matches the customer's name, or the order number with or without its ORD- prefix and zeros.
+            // Matches the customer's name, or the number with or without its ORD- or DEV- prefix and zeros.
             var term = search.Trim();
-            var digits = term.StartsWith("ORD-", StringComparison.OrdinalIgnoreCase) ? term[4..] : term;
-            query = int.TryParse(digits, out var id)
+            var id = term.StartsWith(Numbers.QuotePrefix, StringComparison.OrdinalIgnoreCase)
+                ? Numbers.Parse(term, Numbers.QuotePrefix)
+                : Numbers.Parse(term, Numbers.OrderPrefix);
+            query = id is not null
                 ? query.Where(o => o.Id == id || o.Customer!.Name.Contains(term))
                 : query.Where(o => o.Customer!.Name.Contains(term));
         }
-        // An invoiced order's payment is on its invoice, so it matches no payment status.
-        if (paymentStatus is not null) query = query.Where(o => o.InvoiceId == null && o.PaymentStatus == paymentStatus);
+        if (kind is not null) query = query.Where(o => o.Kind == kind);
+        // Quotes have no payment, and an invoiced order's payment is on its invoice: they match no payment status.
+        if (paymentStatus is not null)
+            query = query.Where(o => o.Kind == SaleKind.Order && o.InvoiceId == null && o.PaymentStatus == paymentStatus);
         if (customerId is not null) query = query.Where(o => o.CustomerId == customerId);
 
         var total = await query.CountAsync();
@@ -44,7 +51,8 @@ public class OrdersController(AppDbContext db) : ControllerBase
             .Select(o => new OrderSummaryDto(
                 o.Id, o.OrderDate, o.CustomerId, o.Customer != null ? o.Customer.Name : null, o.Lines.Count,
                 o.Total, o.PaymentStatus, o.AmountPaid, o.Total - o.AmountPaid, o.CreatedAt,
-                o.InvoiceId, o.DeliveryNote != null ? o.DeliveryNote.Id : null))
+                o.InvoiceId, o.DeliveryNote != null ? o.DeliveryNote.Id : null,
+                o.Kind, o.QuoteId, db.Orders.Where(c => c.QuoteId == o.Id).Select(c => (int?)c.Id).FirstOrDefault()))
             .ToListAsync();
         return new PagedResult<OrderSummaryDto>(items, total, page, pageSize);
     }
@@ -54,7 +62,8 @@ public class OrdersController(AppDbContext db) : ControllerBase
     public async Task<OrderStatsDto> Stats()
     {
         // What is owed on invoiced orders is counted on their invoices.
-        var outstanding = db.Orders.AsNoTracking().Where(o => o.InvoiceId == null && o.PaymentStatus != PaymentStatus.Paid);
+        var outstanding = db.Orders.AsNoTracking()
+            .Where(o => o.Kind == SaleKind.Order && o.InvoiceId == null && o.PaymentStatus != PaymentStatus.Paid);
         return new OrderStatsDto(await outstanding.CountAsync(), await outstanding.SumAsync(o => o.Total - o.AmountPaid));
     }
 
@@ -70,7 +79,12 @@ public class OrdersController(AppDbContext db) : ControllerBase
     [Authorize(Permissions.OrdersWrite)]
     public async Task<ActionResult<OrderDto>> Create(SaveOrderRequest request)
     {
-        var order = new Order { VatRate = VatRate };
+        if (!Enum.IsDefined(request.Kind))
+        {
+            ModelState.AddModelError(nameof(request.Kind), T("Choose a quote or an order."));
+            return ValidationProblem(ModelState);
+        }
+        var order = new Order { VatRate = VatRate, Kind = request.Kind };
         if (await SaveAsync(order, request, []) is { } failed) return failed;
         return CreatedAtAction(nameof(Get), new { id = order.Id }, await LoadDtoAsync(db, order.Id));
     }
@@ -84,6 +98,9 @@ public class OrdersController(AppDbContext db) : ControllerBase
         if (await LockedAsync(order, T("{0} is on invoice {1}, so it can no longer change."),
                 T("{0} has delivery note {1}. Delete the delivery note to change the order.")) is { } locked)
             return locked;
+        if (await ConvertedOrderIdAsync(order.Id) is { } convertedId)
+            return Conflict(T("{0} was turned into order {1}, so it can no longer change.",
+                Numbers.Quote(order.Id), Numbers.Order(convertedId)));
 
         if (await SaveAsync(order, request, order.Lines.ToList()) is { } failed) return failed;
         return (await LoadDtoAsync(db, id))!;
@@ -95,6 +112,8 @@ public class OrdersController(AppDbContext db) : ControllerBase
     {
         var order = await db.Orders.SingleOrDefaultAsync(o => o.Id == id);
         if (order is null) return NotFound();
+        if (order.Kind == SaleKind.Quote)
+            return Conflict(T("{0} is a quote: turn it into an order to record a payment.", Numbers.Quote(id)));
         if (order.InvoiceId is { } invoiceId)
             return Conflict(T("{0} is on invoice {1}: record the payment on the invoice.",
                 Numbers.Order(id), Numbers.Invoice(invoiceId)));
@@ -105,7 +124,52 @@ public class OrdersController(AppDbContext db) : ControllerBase
         return (await LoadDtoAsync(db, id))!;
     }
 
-    /// <summary>Deletes the order and puts its quantities back in stock.</summary>
+    /// <summary>
+    /// Makes an order from the quote, with the same customer, articles, prices and VAT rate, dated today. The quote
+    /// then stays as it was, linked to the order.
+    /// </summary>
+    [HttpPost("{id:int}/convert")]
+    [Authorize(Permissions.OrdersWrite)]
+    public async Task<ActionResult<OrderDto>> Convert(int id)
+    {
+        var quote = await db.Orders.AsNoTracking().Include(o => o.Lines).SingleOrDefaultAsync(o => o.Id == id);
+        if (quote is null) return NotFound();
+        if (quote.Kind != SaleKind.Quote) return Conflict(T("{0} is already an order.", Numbers.Order(id)));
+        if (await ConvertedOrderIdAsync(id) is { } existing) return AlreadyConverted(id, existing);
+
+        var order = new Order
+        {
+            Kind = SaleKind.Order,
+            QuoteId = quote.Id,
+            OrderDate = DateOnly.FromDateTime(DateTime.Today),
+            CustomerId = quote.CustomerId,
+            Notes = quote.Notes,
+            VatRate = quote.VatRate,
+            Subtotal = quote.Subtotal,
+            VatAmount = quote.VatAmount,
+            Total = quote.Total,
+            PaymentStatus = PaymentStatus.NotPaid,
+            Lines = quote.Lines.OrderBy(l => l.Id).Select(l => new OrderLine
+            {
+                ArticleId = l.ArticleId, Reference = l.Reference, Name = l.Name, Quantity = l.Quantity, UnitPrice = l.UnitPrice,
+            }).ToList(),
+        };
+        db.Orders.Add(order);
+        try
+        {
+            await db.SaveChangesAsync();
+        }
+        catch (DbUpdateException)
+        {
+            // Converted by someone else at the same time; the unique index on QuoteId refused this one.
+            db.ChangeTracker.Clear();
+            if (await ConvertedOrderIdAsync(id) is not { } other) throw;
+            return AlreadyConverted(id, other);
+        }
+        return CreatedAtAction(nameof(Get), new { id = order.Id }, await LoadDtoAsync(db, order.Id));
+    }
+
+    /// <summary>Deletes the sale. An order saved before delivery notes took stock puts its quantities back.</summary>
     [HttpDelete("{id:int}")]
     [Authorize(Permissions.OrdersWrite)]
     public async Task<IActionResult> Delete(int id)
@@ -117,7 +181,10 @@ public class OrdersController(AppDbContext db) : ControllerBase
             return locked;
 
         await using var transaction = await db.Database.BeginTransactionAsync();
-        await ReturnStockAsync(order.Lines);
+        if (order.StockOut) await Stock.ReturnAsync(db, order.Lines.Select(l => (l.ArticleId, l.Quantity)));
+        // An order made from this quote stays, without its link.
+        if (order.Kind == SaleKind.Quote)
+            await db.Orders.Where(o => o.QuoteId == id).ExecuteUpdateAsync(s => s.SetProperty(o => o.QuoteId, (int?)null));
         db.Orders.Remove(order);
         await db.SaveChangesAsync();
         await transaction.CommitAsync();
@@ -125,9 +192,8 @@ public class OrdersController(AppDbContext db) : ControllerBase
     }
 
     /// <summary>
-    /// Replaces the order's details and lines, and moves stock to match: the old lines go back into stock, then the
-    /// new ones come out. Stock changes are single conditional updates in one transaction, so two orders saved at
-    /// the same time cannot both take the last units.
+    /// Replaces the sale's details and lines. Only an order whose stock is already out (saved before delivery notes
+    /// took stock) moves stock to match: its old lines go back, then the new ones come out.
     /// </summary>
     private async Task<ActionResult?> SaveAsync(Order order, SaveOrderRequest request, IReadOnlyList<OrderLine> oldLines)
     {
@@ -150,28 +216,12 @@ public class OrdersController(AppDbContext db) : ControllerBase
         if (!ModelState.IsValid) return ValidationProblem(ModelState);
 
         await using var transaction = await db.Database.BeginTransactionAsync();
-        await ReturnStockAsync(oldLines);
-        foreach (var taken in request.Lines.GroupBy(l => l.ArticleId))
+        if (order.StockOut)
         {
-            var quantity = taken.Sum(l => l.Quantity);
-            var updated = await db.Articles.Where(a => a.Id == taken.Key && a.Quantity >= quantity)
-                .ExecuteUpdateAsync(s => s.SetProperty(a => a.Quantity, a => a.Quantity - quantity));
-            if (updated == 0)
-            {
-                // Rolled back when the transaction is disposed, which also restores the old lines' stock.
-                var available = await db.Articles.Where(a => a.Id == taken.Key).Select(a => a.Quantity).SingleAsync();
-                return Conflict(new ProblemDetails
-                {
-                    Status = StatusCodes.Status409Conflict,
-                    Title = "Not enough stock",
-                    Detail = available switch
-                    {
-                        0 => T("{0} is out of stock.", articles[taken.Key].Reference),
-                        1 => T("Only 1 of {0} is in stock.", articles[taken.Key].Reference),
-                        _ => T("Only {0} of {1} are in stock.", available, articles[taken.Key].Reference),
-                    },
-                });
-            }
+            await Stock.ReturnAsync(db, oldLines.Select(l => (l.ArticleId, l.Quantity)));
+            // Rolled back when the transaction is disposed, which also restores the old lines' stock.
+            if (await Stock.TakeAsync(db, request.Lines.Select(l => (l.ArticleId, l.Quantity))) is { } shortage)
+                return NotEnoughStock(shortage);
         }
 
         order.OrderDate = request.OrderDate;
@@ -189,7 +239,12 @@ public class OrdersController(AppDbContext db) : ControllerBase
         order.Subtotal = order.Lines.Sum(l => l.Quantity * l.UnitPrice);
         order.VatAmount = Math.Round(order.Subtotal * order.VatRate, 3, MidpointRounding.AwayFromZero);
         order.Total = order.Subtotal + order.VatAmount;
-        if (ApplyPayment(order, request.PaymentStatus, request.AmountPaid) is { } invalid) return invalid;
+        if (order.Kind == SaleKind.Quote)
+        {
+            order.PaymentStatus = PaymentStatus.NotPaid;
+            order.AmountPaid = 0;
+        }
+        else if (ApplyPayment(order, request.PaymentStatus, request.AmountPaid) is { } invalid) return invalid;
         order.UpdatedAt = DateTimeOffset.UtcNow;
 
         if (order.Id == 0) db.Orders.Add(order);
@@ -198,15 +253,8 @@ public class OrdersController(AppDbContext db) : ControllerBase
         return null;
     }
 
-    private async Task ReturnStockAsync(IEnumerable<OrderLine> lines)
-    {
-        foreach (var returned in lines.GroupBy(l => l.ArticleId))
-        {
-            var quantity = returned.Sum(l => l.Quantity);
-            await db.Articles.Where(a => a.Id == returned.Key)
-                .ExecuteUpdateAsync(s => s.SetProperty(a => a.Quantity, a => a.Quantity + quantity));
-        }
-    }
+    private Task<int?> ConvertedOrderIdAsync(int quoteId) =>
+        db.Orders.Where(o => o.QuoteId == quoteId).Select(o => (int?)o.Id).FirstOrDefaultAsync();
 
     private ActionResult? ApplyPayment(Order order, PaymentStatus status, decimal amountPaid)
     {
@@ -230,6 +278,12 @@ public class OrdersController(AppDbContext db) : ControllerBase
             : null;
     }
 
+    private ConflictObjectResult AlreadyConverted(int quoteId, int orderId) =>
+        Conflict(T("{0} was already turned into order {1}.", Numbers.Quote(quoteId), Numbers.Order(orderId)));
+
+    private ConflictObjectResult NotEnoughStock(string detail) =>
+        Conflict(new ProblemDetails { Status = StatusCodes.Status409Conflict, Title = "Not enough stock", Detail = detail });
+
     private ConflictObjectResult Conflict(string detail) =>
         Conflict(new ProblemDetails { Status = StatusCodes.Status409Conflict, Title = "Conflict", Detail = detail });
 
@@ -245,6 +299,8 @@ public class OrdersController(AppDbContext db) : ControllerBase
                 o.Lines.OrderBy(l => l.Id).Select(l => new OrderLineDto(
                     l.Id, l.ArticleId, l.Reference, l.Name, l.Quantity, l.UnitPrice, l.Quantity * l.UnitPrice)).ToList(),
                 o.VatRate, o.Subtotal, o.VatAmount, o.Total, o.PaymentStatus, o.AmountPaid, o.Total - o.AmountPaid,
-                o.CreatedAt, o.UpdatedAt, o.InvoiceId, o.DeliveryNote != null ? o.DeliveryNote.Id : null))
+                o.CreatedAt, o.UpdatedAt, o.InvoiceId, o.DeliveryNote != null ? o.DeliveryNote.Id : null,
+                o.Kind, o.StockOut, o.QuoteId,
+                db.Orders.Where(c => c.QuoteId == o.Id).Select(c => (int?)c.Id).FirstOrDefault()))
             .SingleOrDefaultAsync();
 }

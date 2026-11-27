@@ -9,7 +9,10 @@ using static UserAdmin.Api.Localization.Texts;
 
 namespace UserAdmin.Api.Controllers;
 
-/// <summary>Delivery notes (bons de livraison): one per order, printing its lines. Stock already left with the order.</summary>
+/// <summary>
+/// Delivery notes (bons de livraison): one per order, printing its lines. Making one takes the order's articles out of
+/// stock, and deleting it puts them back.
+/// </summary>
 [ApiController]
 [Route("api/delivery-notes")]
 public class DeliveryNotesController(AppDbContext db) : ControllerBase
@@ -56,7 +59,7 @@ public class DeliveryNotesController(AppDbContext db) : ControllerBase
     [Authorize(Permissions.DeliveriesWrite)]
     public async Task<IReadOnlyList<OrderOptionDto>> DeliverableOrders(string? search)
     {
-        var query = db.Orders.AsNoTracking().Where(o => o.DeliveryNote == null);
+        var query = db.Orders.AsNoTracking().Where(o => o.Kind == SaleKind.Order && o.DeliveryNote == null);
         if (!string.IsNullOrWhiteSpace(search))
         {
             var term = search.Trim();
@@ -73,12 +76,30 @@ public class DeliveryNotesController(AppDbContext db) : ControllerBase
     [Authorize(Permissions.DeliveriesWrite)]
     public async Task<ActionResult<DeliveryNoteDto>> Create(SaveDeliveryNoteRequest request)
     {
-        if (!await db.Orders.AnyAsync(o => o.Id == request.OrderId))
+        var order = await db.Orders.Include(o => o.Lines).SingleOrDefaultAsync(o => o.Id == request.OrderId);
+        if (order is null)
             ModelState.AddModelError(nameof(request.OrderId), T("This order does not exist."));
+        else if (order.Kind == SaleKind.Quote)
+            ModelState.AddModelError(nameof(request.OrderId),
+                T("{0} is a quote. Turn it into an order to deliver it.", Numbers.Quote(order.Id)));
         if (Validate(request) is { } invalid) return invalid;
 
         var existing = await db.DeliveryNotes.Where(d => d.OrderId == request.OrderId).Select(d => (int?)d.Id).SingleOrDefaultAsync();
         if (existing is { } existingId) return AlreadyDelivered(request.OrderId, existingId);
+
+        // The articles leave stock now. Orders saved before delivery notes took stock already have it out.
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        if (!order!.StockOut)
+        {
+            if (await Stock.TakeAsync(db, order.Lines.Select(l => (l.ArticleId, l.Quantity))) is { } shortage)
+                return Conflict(new ProblemDetails
+                {
+                    Status = StatusCodes.Status409Conflict,
+                    Title = "Not enough stock",
+                    Detail = shortage,
+                });
+            order.StockOut = true;
+        }
 
         var note = new DeliveryNote { OrderId = request.OrderId };
         Apply(note, request);
@@ -89,12 +110,15 @@ public class DeliveryNotesController(AppDbContext db) : ControllerBase
         }
         catch (DbUpdateException)
         {
-            // Another delivery note was made for this order at the same time; the unique index refused this one.
+            // Another delivery note was made for this order at the same time; the unique index refused this one, and
+            // disposing the transaction puts the stock back.
+            await transaction.RollbackAsync();
             db.ChangeTracker.Clear();
             var otherId = await db.DeliveryNotes.Where(d => d.OrderId == request.OrderId).Select(d => (int?)d.Id).SingleOrDefaultAsync();
             if (otherId is null) throw;
             return AlreadyDelivered(request.OrderId, otherId.Value);
         }
+        await transaction.CommitAsync();
         return CreatedAtAction(nameof(Get), new { id = note.Id }, await LoadDtoAsync(note.Id));
     }
 
@@ -111,15 +135,35 @@ public class DeliveryNotesController(AppDbContext db) : ControllerBase
         return (await LoadDtoAsync(id))!;
     }
 
-    /// <summary>Deletes the delivery note. Its order can then change again, unless it is invoiced.</summary>
+    /// <summary>
+    /// Deletes the delivery note and puts its articles back in stock. Its order can then change again, unless it is
+    /// invoiced. Refused once articles of the order were returned, since those are already back in stock.
+    /// </summary>
     [HttpDelete("{id:int}")]
     [Authorize(Permissions.DeliveriesWrite)]
     public async Task<IActionResult> Delete(int id)
     {
-        var note = await db.DeliveryNotes.SingleOrDefaultAsync(d => d.Id == id);
+        var note = await db.DeliveryNotes.Include(d => d.Order).ThenInclude(o => o.Lines).SingleOrDefaultAsync(d => d.Id == id);
         if (note is null) return NotFound();
+        var lineIds = note.Order.Lines.Select(l => l.Id).ToList();
+        if (await db.CreditNoteLines.AnyAsync(c => lineIds.Contains(c.OrderLineId)))
+            return Conflict(new ProblemDetails
+            {
+                Status = StatusCodes.Status409Conflict,
+                Title = "Conflict",
+                Detail = T("Articles of {0} were returned. Delete its return invoices before the delivery note.",
+                    Numbers.Order(note.OrderId)),
+            });
+
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        if (note.Order.StockOut)
+        {
+            await Stock.ReturnAsync(db, note.Order.Lines.Select(l => (l.ArticleId, l.Quantity)));
+            note.Order.StockOut = false;
+        }
         db.DeliveryNotes.Remove(note);
         await db.SaveChangesAsync();
+        await transaction.CommitAsync();
         return NoContent();
     }
 

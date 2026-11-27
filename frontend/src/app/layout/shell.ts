@@ -98,8 +98,8 @@ export class Shell {
         title: 'Business',
         items: allowed([
           {
-            label: 'Orders',
-            icon: 'receipt_long',
+            label: 'Sales',
+            icon: 'point_of_sale',
             link: '/orders',
             exact: false,
             permission: Permissions.ordersRead,

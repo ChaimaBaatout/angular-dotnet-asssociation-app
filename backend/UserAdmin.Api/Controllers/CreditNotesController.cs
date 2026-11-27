@@ -85,7 +85,7 @@ public class CreditNotesController(AppDbContext db) : ControllerBase
         foreach (var (orderLineId, quantity) in requested)
         {
             if (!returnable.TryGetValue(orderLineId, out var line))
-                ModelState.AddModelError(nameof(request.Lines), T("An article to return is not on this invoice."));
+                ModelState.AddModelError(nameof(request.Lines), T("An article to return is not on this invoice, or was not delivered."));
             else if (quantity > line.Returnable)
                 ModelState.AddModelError(nameof(request.Lines), line.Returnable == 0
                     ? T("{0} has already been returned in full.", line.Reference)
@@ -175,7 +175,8 @@ public class CreditNotesController(AppDbContext db) : ControllerBase
 
     private async Task<Dictionary<int, ReturnableLineDto>> ReturnableAsync(int invoiceId)
     {
-        var lines = await db.Orders.Where(o => o.InvoiceId == invoiceId)
+        // Only articles that left stock can come back: those of delivered orders.
+        var lines = await db.Orders.Where(o => o.InvoiceId == invoiceId && o.StockOut)
             .SelectMany(o => o.Lines.Select(l => new { Line = l, o.VatRate, o.OrderDate }))
             .OrderBy(x => x.OrderDate).ThenBy(x => x.Line.OrderId).ThenBy(x => x.Line.Id)
             .Select(x => new

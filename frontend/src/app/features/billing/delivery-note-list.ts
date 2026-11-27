@@ -291,7 +291,7 @@ export class DeliveryNoteList implements OnInit {
   protected delete(note: DeliveryNoteSummary): void {
     const data: ConfirmDialogData = {
       title: this.i18n.t('Delete delivery note?'),
-      message: this.i18n.t('{number} will be deleted. Its order {order} can then be changed again. Stock does not move.', {
+      message: this.i18n.t('{number} will be deleted and its articles put back in stock. Its order {order} can then be changed again.', {
         number: deliveryNoteNumber(note.id),
         order: orderNumber(note.orderId),
       }),
